@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+*.log
+server-rs/target
+src-tauri
+brand
+src-tauri/target
+release

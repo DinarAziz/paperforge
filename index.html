@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="PaperForge formats Indonesian academic papers to campus rules while you write. Format less. Write more." />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f4f0" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1211" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>PaperForge</title>
+    <script>
+      // apply the saved theme before first paint, so dark mode never flashes light
+      try {
+        const t = localStorage.getItem('pf-theme')
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

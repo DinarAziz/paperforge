@@ -1,0 +1,481 @@
+import {
+  AlignLeft,
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  BookPlus,
+  Check,
+  Download,
+  Eye,
+  FileDown,
+  FilePlus2,
+  Files,
+  Info,
+  Languages,
+  ListChecks,
+  Library as LibraryIcon,
+  LoaderCircle,
+  type LucideIcon,
+  Maximize2,
+  Minimize2,
+  Paperclip,
+  PenLine,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  SunMoon,
+  Target,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
+import { checkDoc } from './check'
+import { type Dict, useT } from './i18n'
+import { canConvert, inApp, saveFile, slug, toPdf } from './office'
+import { docStats } from './stats'
+import { useHydrated, useStore } from './store'
+import { flipTheme } from './theme'
+import type { Doc, Fmt, Rich } from './types'
+import { About } from './ui/About'
+import { Checkup } from './ui/Checkup'
+import { CiteBuilder } from './ui/CiteBuilder'
+import { useConfirm } from './ui/Confirm'
+import { FormatPanel } from './ui/FormatPanel'
+import { Logo, NumField, Seg } from './ui/kit'
+import { Library } from './ui/Library'
+import { MetaForm } from './ui/MetaForm'
+import { type Cmd, Palette } from './ui/Palette'
+import { Settings } from './ui/Settings'
+
+const START_KEY = 'pf-start-done'
+const startDone = () => {
+  try {
+    return localStorage.getItem(START_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+// Heavy parts load on demand: Tiptap when a text section opens, the docx library when the preview or a download needs it.
+const RichEditor = lazy(() => import('./ui/RichEditor').then((m) => ({ default: m.RichEditor })))
+const Preview = lazy(() => import('./ui/Preview').then((m) => ({ default: m.Preview })))
+const buildDocx = async (doc: Doc, fmt: Fmt) => (await import('./build/make')).buildDocx(doc, fmt)
+
+// UI-only copy of build/make's roman(), so the label does not pull the docx library into the first load.
+const roman = (n: number) =>
+  [[50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((s, [v, r]) => {
+    for (; n >= (v as number); n -= v as number) s += r
+    return s
+  }, '')
+const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+const mod = mac ? '⌘' : 'Ctrl+'
+
+type SectionKey = keyof Dict['sections']
+const SECTIONS: Record<SectionKey, { icon: LucideIcon; use?: keyof Fmt['use'] }> = {
+  cover: { icon: BookOpen, use: 'cover' },
+  kata: { icon: PenLine, use: 'kataPengantar' },
+  abstrak: { icon: AlignLeft, use: 'abstrak' },
+  pustaka: { icon: LibraryIcon, use: 'pustaka' },
+  lampiran: { icon: Paperclip, use: 'lampiran' },
+  format: { icon: SlidersHorizontal },
+}
+
+export function App() {
+  const ready = useHydrated()
+  if (!ready) return null
+  return <Shell />
+}
+
+function Shell() {
+  const { id, doc, fmt, rev, lang, library, focus, patch, setFmt, setLang, setGoal, setFocus } = useStore()
+  const t = useT()
+  const [active, setActive] = useState('cover')
+  const [view, setView] = useState<'edit' | 'preview'>('edit')
+  const [note, setNote] = useState('')
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [dlg, setDlg] = useState<'' | 'library' | 'cite' | 'palette' | 'about' | 'check'>('')
+  const [confirmNode, confirmAsk] = useConfirm()
+  const [started, setStarted] = useState(startDone)
+  const stats = useMemo(() => docStats(doc), [doc])
+  const issues = useMemo(() => checkDoc(doc, fmt), [doc, fmt])
+  const goal = library.find((e) => e.id === id)?.goal ?? 0
+  const close = () => setDlg('')
+
+  const finishStart = () => {
+    setStarted(true)
+    try {
+      localStorage.setItem(START_KEY, '1')
+    } catch {
+      // private mode: the guide comes back next visit, harmless
+    }
+  }
+
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+  useEffect(() => {
+    const title = doc.meta.judul.trim()
+    document.title = title ? `${title} · PaperForge` : `PaperForge · ${t.tagline}`
+  }, [doc.meta.judul, t])
+  // another document opened: start at its cover (reset during render, as React recommends over an effect)
+  const [shownId, setShownId] = useState(id)
+  if (shownId !== id) {
+    setShownId(id)
+    setActive('cover')
+  }
+
+  const chapterIdx = doc.chapters.findIndex((c) => `ch:${c.id}` === active)
+  const chapter = doc.chapters[chapterIdx]
+  const setChapter = (cid: string, p: Partial<(typeof doc.chapters)[number]>) => patch({ chapters: doc.chapters.map((c) => (c.id === cid ? { ...c, ...p } : c)) })
+  const move = (cid: string, d: -1 | 1) => {
+    const a = [...doc.chapters]
+    const i = a.findIndex((x) => x.id === cid)
+    if (i + d < 0 || i + d >= a.length) return
+    ;[a[i], a[i + d]] = [a[i + d], a[i]]
+    patch({ chapters: a })
+  }
+  const addChapter = () => {
+    const cid = crypto.randomUUID()
+    patch({ chapters: [...doc.chapters, { id: cid, title: t.newChapter, body: null }] })
+    go(`ch:${cid}`)
+  }
+
+  const fileName = (ext: string) => `${slug(doc.meta.judul) || t.fileFallback}.${ext}`
+  const later = () => (issues.length ? ` ${t.check.after(issues.length)}` : '')
+  const flash = (m: string) => {
+    setNote(m)
+    setTimeout(() => setNote((n) => (n === m ? '' : n)), 8000)
+  }
+  const downloadDocx = async () => {
+    if (await saveFile(await buildDocx(doc, fmt), fileName('docx'))) flash((inApp() ? `${t.docxSaved} ${t.docxNote}` : t.docxNote) + later())
+  }
+  const downloadPdf = async () => {
+    setPdfBusy(true)
+    try {
+      if (await saveFile(await toPdf(await buildDocx(doc, fmt)), fileName('pdf'))) flash(t.pdfSaved + later())
+    } catch {
+      flash(!canConvert() ? t.pv.errBodyMobile : inApp() ? t.pdfFailedApp : t.pdfFailed)
+    } finally {
+      setPdfBusy(false)
+    }
+  }
+
+  const go = (sid: string) => {
+    setActive(sid)
+    setView('edit')
+  }
+
+  const cmds: Cmd[] = [
+    ...(['cover', 'kata', 'abstrak'] as const).map((k) => ({ id: k, label: t.sections[k].title, group: 'go' as const, icon: SECTIONS[k].icon, run: () => go(k) })),
+    ...doc.chapters.map((c, i) => ({ id: `ch-${c.id}`, label: `${t.chapter(i + 1)}: ${c.title}`, group: 'go' as const, icon: PenLine, run: () => go(`ch:${c.id}`) })),
+    ...(['pustaka', 'lampiran', 'format'] as const).map((k) => ({ id: k, label: t.sections[k].title, group: 'go' as const, icon: SECTIONS[k].icon, run: () => go(k) })),
+    { id: 'lib', label: t.pal.library, group: 'run', icon: Files, keys: `${mod}O`, run: () => setDlg('library') },
+    { id: 'new', label: t.pal.newDoc, group: 'run', icon: FilePlus2, run: () => setDlg('library') },
+    { id: 'add-ch', label: t.addChapter, group: 'run', icon: Plus, run: addChapter },
+    { id: 'check', label: t.check.title, group: 'run', icon: ListChecks, run: () => setDlg('check') },
+    { id: 'cite', label: t.pal.cite, group: 'run', icon: BookPlus, run: () => setDlg('cite') },
+    { id: 'docx', label: t.pal.docx, group: 'run', icon: Download, keys: `${mod}S`, run: downloadDocx },
+    { id: 'pdf', label: t.pal.pdf, group: 'run', icon: FileDown, run: downloadPdf },
+    { id: 'preview', label: t.pal.preview, group: 'run', icon: Eye, run: () => setView((v) => (v === 'edit' ? 'preview' : 'edit')) },
+    { id: 'focus', label: t.pal.focus, group: 'run', icon: Maximize2, keys: `${mod}.`, run: () => setFocus(!useStore.getState().focus) },
+    { id: 'theme', label: t.pal.theme, group: 'run', icon: SunMoon, run: flipTheme },
+    { id: 'lang', label: t.pal.lang, group: 'run', icon: Languages, run: () => setLang(lang === 'en' ? 'id' : 'en') },
+    { id: 'about', label: t.pal.about, group: 'run', icon: Info, run: () => setDlg('about') },
+  ]
+
+  // keyboard: ⌘K palette, ⌘S save .docx, ⌘O documents, ⌘. focus, Esc leaves focus mode
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const m = e.metaKey || e.ctrlKey
+      if (m && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setDlg((d) => (d === 'palette' ? '' : 'palette'))
+      } else if (m && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        downloadDocx()
+      } else if (m && e.key.toLowerCase() === 'o') {
+        e.preventDefault()
+        setDlg('library')
+      } else if (m && e.key === '.') {
+        e.preventDefault()
+        setFocus(!useStore.getState().focus)
+      } else if (e.key === 'Escape' && useStore.getState().focus && !document.querySelector('dialog[open]')) {
+        setFocus(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const item = (sid: string, label: string, icon?: LucideIcon, num?: string, words?: number) => {
+    const Icon = icon
+    return (
+      <button key={sid} type="button" className="nav-item w-auto lg:w-full" aria-current={active === sid ? 'true' : undefined} onClick={() => go(sid)}>
+        {num ? <span className="num-chip">{num}</span> : Icon && <Icon size={16} aria-hidden />}
+        <span className={`label-text ${num ? 'lowercase first-letter:uppercase' : ''}`}>{label}</span>
+        {words !== undefined && words > 0 && <span className="num ml-auto pl-2 text-[0.7rem] font-medium text-ink-3 max-lg:hidden">{words.toLocaleString(lang)}</span>}
+      </button>
+    )
+  }
+  const section = (k: SectionKey) => item(k, t.sections[k].title, SECTIONS[k].icon)
+  const divider = <div className="my-2 h-px bg-line max-lg:mx-1 max-lg:my-0 max-lg:h-5 max-lg:w-px max-lg:flex-none max-lg:self-center" aria-hidden />
+
+  const editor = (key: string, value: Rich, onChange: (v: Rich) => void, o: { simple?: boolean; placeholder?: string } = {}) => (
+    <Suspense fallback={<div className="skeleton h-[60vh] rounded-xl border border-line-strong bg-paper" aria-hidden />}>
+      <RichEditor key={`${id}-${key}-${rev}-${lang}`} value={value} onChange={onChange} simple={o.simple} placeholder={o.placeholder} />
+    </Suspense>
+  )
+
+  const head = (title: string, desc: string, right?: ReactNode) => (
+    <div className="mb-7 flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h2 className="display text-[2rem] leading-[1.1]">{title}</h2>
+        <p className="mt-2 max-w-[56ch] text-[0.8125rem] text-ink-2">{desc}</p>
+      </div>
+      {right}
+    </div>
+  )
+  const printSwitch = (key: keyof Fmt['use']) => (
+    <label className="flex flex-none cursor-pointer items-center gap-2 pt-2 text-[0.8125rem] font-semibold text-ink-2">
+      {t.print}
+      <input type="checkbox" role="switch" className="switch" checked={fmt.use[key] ?? true} onChange={(e) => setFmt({ ...fmt, use: { ...fmt.use, [key]: e.target.checked } })} />
+    </label>
+  )
+  const plain = (k: Exclude<SectionKey, 'cover' | 'format'>, field: 'kataPengantar' | 'abstrak' | 'pustaka' | 'lampiran', o: { simple?: boolean; extra?: ReactNode } = {}) => (
+    <>
+      {head(
+        t.sections[k].title,
+        t.sections[k].desc,
+        <div className="flex flex-none flex-col items-end gap-2">
+          {printSwitch(SECTIONS[k].use!)}
+          {o.extra}
+        </div>,
+      )}
+      {editor(k, doc[field], (v) => patch({ [field]: v }), { simple: o.simple, placeholder: t.sections[k].hold })}
+    </>
+  )
+
+  const pct = goal > 0 ? Math.min(100, Math.round((stats.total / goal) * 100)) : 0
+
+  return (
+    <div className="flex h-full flex-col bg-panel">
+      <header className="flex h-[calc(3.5rem+env(safe-area-inset-top,0px))] flex-none items-center gap-2 border-b border-line-strong bg-panel px-3 pt-[env(safe-area-inset-top,0px)] sm:gap-3 sm:px-4">
+        <button type="button" className="flex min-w-0 items-center gap-2.5 rounded-lg" onClick={() => setDlg('about')} aria-label={t.about.title}>
+          <Logo />
+          <span className="display text-[1.3125rem] leading-none max-sm:hidden">PaperForge</span>
+        </button>
+        <span className="mx-1 hidden h-4 w-px bg-line-strong md:block" aria-hidden />
+        <button type="button" className="btn btn-quiet hidden min-w-0 max-w-[24rem] flex-1 justify-start md:inline-flex" onClick={() => setDlg('library')} title={t.lib.title}>
+          <Files size={16} className="flex-none" aria-hidden />
+          <span className="truncate font-medium">{doc.meta.judul.trim() || t.untitled}</span>
+        </button>
+        <span className="hidden items-center gap-1 text-[0.75rem] text-ink-3 xl:inline-flex" title={t.saved}>
+          <Check size={13} aria-hidden />
+          {t.saved}
+        </span>
+
+        <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+          <button type="button" className="btn btn-quiet btn-icon md:hidden" onClick={() => setDlg('library')} aria-label={t.lib.title} title={t.lib.title}>
+            <Files size={18} aria-hidden />
+          </button>
+          <button type="button" className="btn btn-quiet max-sm:hidden" onClick={() => setDlg('palette')} aria-label={t.pal.open} title={t.pal.open}>
+            <Search size={16} aria-hidden />
+            <kbd>{mod}K</kbd>
+          </button>
+          <div className={focus ? 'hidden' : 'xl:hidden'}>
+            <Seg value={view} options={[['edit', t.edit], ['preview', t.preview]]} onChange={setView} />
+          </div>
+          <button type="button" className="btn btn-quiet btn-icon max-lg:hidden" onClick={() => setFocus(!focus)} aria-pressed={focus} aria-label={focus ? t.exitFocus : t.focus} title={`${focus ? t.exitFocus : t.focus} (${mod}.)`}>
+            {focus ? <Minimize2 size={17} aria-hidden /> : <Maximize2 size={17} aria-hidden />}
+          </button>
+          <button type="button" className="btn btn-quiet max-sm:btn-icon relative" onClick={() => setDlg('check')} aria-label={`${t.check.title} (${issues.length})`} title={t.check.title}>
+            <ListChecks size={16} aria-hidden />
+            <span className="max-md:sr-only">{t.check.open}</span>
+            {issues.length > 0 && <span className="badge num">{issues.length}</span>}
+          </button>
+          <Settings onAbout={() => setDlg('about')} />
+          <button type="button" className="btn max-md:btn-icon max-sm:hidden" onClick={downloadPdf} disabled={pdfBusy} aria-label={pdfBusy ? t.makingPdf : t.downloadPdf}>
+            {pdfBusy ? <LoaderCircle size={16} className="animate-spin" aria-hidden /> : <FileDown size={16} aria-hidden />}
+            <span className="max-md:sr-only">{pdfBusy ? t.makingPdf : t.downloadPdf}</span>
+          </button>
+          <button type="button" className="btn btn-primary max-md:btn-icon" onClick={downloadDocx} aria-label={t.downloadDocx} title={`${t.downloadDocx} (${mod}S)`}>
+            <Download size={16} aria-hidden />
+            <span className="max-md:sr-only">{t.downloadDocx}</span>
+          </button>
+        </div>
+      </header>
+
+      <div
+        className={`grid min-h-0 flex-1 ${
+          focus ? 'grid-cols-1' : 'grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-1 xl:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)]'
+        }`}
+      >
+        <nav
+          aria-label={t.sectionsNav}
+          className={`flex gap-1 overflow-x-auto border-b border-line bg-panel p-2 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 ${view === 'preview' ? 'max-lg:hidden' : ''} ${focus ? 'hidden' : ''}`}
+        >
+          {section('cover')}
+          {section('kata')}
+          {section('abstrak')}
+          {divider}
+          {doc.chapters.map((c, i) => item(`ch:${c.id}`, c.title || t.untitledChapter, undefined, String(i + 1), stats.chapters[i]))}
+          <button type="button" className="nav-item w-auto text-ink-3 lg:w-full" onClick={addChapter}>
+            <Plus size={16} aria-hidden />
+            <span className="label-text">{t.addChapter}</span>
+          </button>
+          {divider}
+          {section('pustaka')}
+          {section('lampiran')}
+          {divider}
+          {section('format')}
+
+          <div className="ml-auto flex-none max-lg:hidden lg:mt-auto lg:ml-0 lg:pt-4">
+            <div className="rounded-xl border border-line bg-paper p-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="num text-[0.875rem] font-bold">{t.stats.words(stats.total)}</p>
+                <button type="button" className="btn btn-quiet btn-icon -my-1 -mr-1.5 !size-7" popoverTarget="goal" title={t.stats.goal} aria-label={t.stats.goal}>
+                  <Target size={15} aria-hidden />
+                </button>
+              </div>
+              <p className="text-[0.72rem] text-ink-3">{t.stats.read(stats.minutes)}</p>
+              {goal > 0 && (
+                <div className="mt-2.5">
+                  <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t.stats.goal}>
+                    <span style={{ width: `${pct}%` }} />
+                  </div>
+                  <p className="num mt-1.5 text-[0.72rem] text-ink-2">{t.stats.progress(stats.total, goal)}</p>
+                </div>
+              )}
+            </div>
+            <div id="goal" popover="auto" className="pop !top-auto !right-auto !bottom-20 !left-3 !w-56" role="dialog" aria-label={t.stats.goal}>
+              <NumField label={t.stats.goal} unit="" step={250} value={goal} onChange={(n) => setGoal(Math.max(0, Math.round(n)))} />
+              <p className="hint">{t.stats.goalHint}</p>
+            </div>
+            <p className="hint">{t.autosave}</p>
+          </div>
+        </nav>
+
+        <main className={`min-h-0 overflow-y-auto bg-panel px-4 py-6 sm:px-8 sm:py-10 ${view === 'preview' && !focus ? 'max-xl:hidden' : ''}`}>
+          <div key={`${id}-${active}`} className={`settle mx-auto ${focus ? 'max-w-[48rem]' : 'max-w-[44rem]'}`}>
+            {active === 'cover' && (
+              <>
+                {!started && !doc.meta.judul.trim() && (
+                  <section aria-labelledby="start-title" className="start mb-10 rounded-xl border border-accent-line bg-paper px-5 py-5 sm:px-6">
+                    <h2 id="start-title" className="display text-[1.25rem] leading-tight">
+                      {t.start.title}
+                    </h2>
+                    <ol className="mt-4 grid gap-3 sm:grid-cols-3 sm:gap-5">
+                      {t.start.steps.map((s, i) => (
+                        <li key={s} className="flex gap-3 text-[0.8125rem] text-ink-2 sm:flex-col sm:gap-1.5">
+                          <span className="display flex-none text-[1.375rem] leading-none text-accent tabular-nums">{i + 1}</span>
+                          <span>{s}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      <button type="button" className="btn btn-primary" onClick={() => setDlg('library')}>
+                        <FilePlus2 size={16} aria-hidden />
+                        {t.lib.newDoc}
+                      </button>
+                      {doc.chapters[0] && (
+                        <button type="button" className="btn" onClick={() => go(`ch:${doc.chapters[0].id}`)}>
+                          {t.start.open}
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-quiet" onClick={finishStart}>
+                        {t.start.dismiss}
+                      </button>
+                    </div>
+                  </section>
+                )}
+                {head(t.sections.cover.title, t.sections.cover.desc, printSwitch('cover'))}
+                <MetaForm />
+              </>
+            )}
+            {active === 'kata' && plain('kata', 'kataPengantar')}
+            {active === 'abstrak' && plain('abstrak', 'abstrak')}
+            {chapter && (
+              <>
+                {head(
+                  t.chapter(chapterIdx + 1),
+                  t.chapterDesc(roman(chapterIdx + 1)),
+                  <div className="flex flex-none items-center gap-1">
+                    <button type="button" className="btn btn-quiet btn-icon" title={t.moveUp} aria-label={t.moveUp} disabled={chapterIdx === 0} onClick={() => move(chapter.id, -1)}>
+                      <ArrowUp size={16} aria-hidden />
+                    </button>
+                    <button type="button" className="btn btn-quiet btn-icon" title={t.moveDown} aria-label={t.moveDown} disabled={chapterIdx === doc.chapters.length - 1} onClick={() => move(chapter.id, 1)}>
+                      <ArrowDown size={16} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-icon"
+                      title={t.deleteChapter}
+                      aria-label={t.deleteChapter}
+                      onClick={async () => {
+                        if (!(await confirmAsk({ title: t.deleteTitle, body: t.deleteConfirm(chapter.title), ok: t.deleteOk, danger: true }))) return
+                        patch({ chapters: doc.chapters.filter((c) => c.id !== chapter.id) })
+                        setActive('cover')
+                      }}
+                    >
+                      <Trash2 size={16} aria-hidden />
+                    </button>
+                  </div>,
+                )}
+                <label className="mb-4 block">
+                  <span className="label flex justify-between gap-3">
+                    {t.chapterTitle}
+                    <span className="num font-medium text-ink-3">{t.stats.words(stats.chapters[chapterIdx] ?? 0)}</span>
+                  </span>
+                  <input className="input !text-base !font-semibold" value={chapter.title} onChange={(e) => setChapter(chapter.id, { title: e.target.value })} />
+                </label>
+                {editor(chapter.id, chapter.body, (v) => setChapter(chapter.id, { body: v }), { placeholder: t.chapterHold })}
+              </>
+            )}
+            {active === 'pustaka' &&
+              plain('pustaka', 'pustaka', {
+                simple: true,
+                extra: (
+                  <button type="button" className="btn" onClick={() => setDlg('cite')}>
+                    <BookPlus size={16} aria-hidden />
+                    {t.cite.open}
+                  </button>
+                ),
+              })}
+            {active === 'lampiran' && plain('lampiran', 'lampiran')}
+            {active === 'format' && (
+              <>
+                {head(t.sections.format.title, t.sections.format.desc)}
+                <FormatPanel />
+              </>
+            )}
+          </div>
+        </main>
+
+        <aside id="preview" aria-label={t.pv.title} className={`min-h-0 overflow-y-auto bg-desk xl:border-l xl:border-line-strong ${view === 'edit' ? 'max-xl:hidden' : ''} ${focus ? 'hidden' : ''}`}>
+          <Suspense fallback={null}>
+            <Preview />
+          </Suspense>
+        </aside>
+      </div>
+
+      <Library open={dlg === 'library'} onClose={close} onNote={flash} />
+      <CiteBuilder open={dlg === 'cite'} onClose={close} onNote={flash} />
+      <Palette open={dlg === 'palette'} onClose={close} cmds={cmds} />
+      <Checkup open={dlg === 'check'} onClose={close} issues={issues} onGo={go} />
+      <About open={dlg === 'about'} onClose={close} />
+      {confirmNode}
+      {note && (
+        <div
+          role="status"
+          className="toast fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-50 flex items-start gap-3 rounded-xl bg-ink px-4 py-3 text-[0.8125rem] text-paper shadow-[0_8px_24px_-6px_oklch(0.2_0.02_85/0.5)] sm:inset-x-auto sm:right-4 sm:max-w-sm"
+        >
+          <Info size={16} className="mt-0.5 flex-none" aria-hidden />
+          <span className="min-w-0 flex-1">{note}</span>
+          <button type="button" aria-label={t.closeNote} className="-m-1 grid size-6 flex-none place-items-center rounded hover:bg-paper/15" onClick={() => setNote('')}>
+            <X size={14} aria-hidden />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

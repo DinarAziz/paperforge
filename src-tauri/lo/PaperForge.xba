@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE script:module PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "module.dtd">
+<script:module xmlns:script="http://openoffice.org/2000/script" script:name="PaperForge" script:language="StarBasic">Sub Convert
+  Dim args(0) As New com.sun.star.beans.PropertyValue
+  args(0).Name = &quot;Hidden&quot;
+  args(0).Value = True
+  doc = StarDesktop.loadComponentFromURL(ConvertToURL(Environ(&quot;PF_IN&quot;)), &quot;_blank&quot;, 0, args())
+  For pass = 1 To 2
+    idx = doc.getDocumentIndexes()
+    For i = 0 To idx.getCount() - 1
+      idx.getByIndex(i).update()
+    Next i
+    doc.getTextFields().refresh()
+  Next pass
+  Dim out(0) As New com.sun.star.beans.PropertyValue
+  out(0).Name = &quot;FilterName&quot;
+  out(0).Value = &quot;writer_pdf_Export&quot;
+  doc.storeToURL(ConvertToURL(Environ(&quot;PF_OUT&quot;)), out())
+  doc.close(True)
+  StarDesktop.terminate()
+End Sub
+</script:module>

@@ -1,0 +1,8 @@
+services:
+  paperforge:
+    build: .
+    container_name: paperforge
+    init: true
+    ports:
+      - '127.0.0.1:8085:8080' # tanpa login: hanya bisa diakses dari Mac ini
+    restart: unless-stopped
