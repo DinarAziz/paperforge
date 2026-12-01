@@ -58,5 +58,6 @@ export function sanitizeDoc(raw: unknown): Doc {
     }),
     pustaka: rich(r.pustaka),
     lampiran: rich(r.lampiran),
+    singkatan: rich(r.singkatan),
   }
 }

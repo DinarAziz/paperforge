@@ -12,7 +12,7 @@ const base: Fmt = {
   after: 0,
   chapterSize: 14,
   subSize: 12,
-  use: { cover: true, kataPengantar: true, abstrak: false, daftarIsi: true, daftarTabel: true, daftarGambar: true, pustaka: true, lampiran: false },
+  use: { cover: true, kataPengantar: true, abstrak: false, daftarIsi: true, daftarTabel: true, daftarGambar: true, pustaka: true, lampiran: false, pengesahan: false, pernyataan: false, singkatan: false },
   pageNum: 'bottom',
   sortPustaka: true,
   cite: 'APA',
@@ -141,6 +141,7 @@ export const TEMPLATES: Record<string, T> = {
     jenis: 'LAPORAN PRAKTIK KERJA LAPANGAN',
     pembimbing: 'Pembimbing:',
     bab: ['PENDAHULUAN', 'PROFIL PERUSAHAAN', 'PELAKSANAAN KEGIATAN', 'PENUTUP'],
+    use: { pengesahan: true },
   },
   'Karya ilmiah': {
     jenis: 'KARYA ILMIAH',
@@ -152,13 +153,13 @@ export const TEMPLATES: Record<string, T> = {
     jenis: 'SKRIPSI',
     pembimbing: 'Pembimbing:',
     bab: ['PENDAHULUAN', 'TINJAUAN PUSTAKA', 'METODE PENELITIAN', 'HASIL DAN PEMBAHASAN', 'KESIMPULAN DAN SARAN'],
-    use: { abstrak: true, lampiran: true },
+    use: { abstrak: true, lampiran: true, pengesahan: true, pernyataan: true },
   },
   Proposal: {
     jenis: 'PROPOSAL PENELITIAN',
     pembimbing: 'Calon Pembimbing:',
     bab: ['PENDAHULUAN', 'TINJAUAN PUSTAKA', 'METODE PENELITIAN'],
-    use: { kataPengantar: false },
+    use: { kataPengantar: false, pengesahan: true },
   },
   Praktikum: {
     jenis: 'LAPORAN PRAKTIKUM',
@@ -223,6 +224,7 @@ export function newDoc(name: string): Doc {
     })),
     pustaka: null,
     lampiran: null,
+    singkatan: null,
   }
 }
 

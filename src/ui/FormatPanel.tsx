@@ -2,7 +2,7 @@ import { Check, Download, ExternalLink, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useT } from '../i18n'
 import { saveFile } from '../office'
-import { CAMPUSES } from '../presets'
+import { CAMPUSES, DEFAULT_FMT } from '../presets'
 import { sanitizeFmt } from '../sanitize'
 import { useStore } from '../store'
 import type { Fmt } from '../types'
@@ -13,7 +13,7 @@ import { Field, Group, NumField, PageDiagram, Seg, marginText } from './kit'
 const same = (a: Fmt, b: Fmt) =>
   a.paper === b.paper && a.font === b.font && a.size === b.size && a.spacing === b.spacing && a.pageNum === b.pageNum && JSON.stringify(a.margin) === JSON.stringify(b.margin) && a.indent === b.indent
 
-const USE: (keyof Fmt['use'])[] = ['cover', 'kataPengantar', 'abstrak', 'daftarIsi', 'daftarTabel', 'daftarGambar', 'pustaka', 'lampiran']
+const USE: (keyof Fmt['use'])[] = ['cover', 'kataPengantar', 'pengesahan', 'pernyataan', 'abstrak', 'daftarIsi', 'daftarTabel', 'daftarGambar', 'singkatan', 'pustaka', 'lampiran']
 
 export function FormatPanel() {
   const fmt = useStore((s) => s.fmt)
@@ -132,7 +132,7 @@ export function FormatPanel() {
         <div className="grid gap-x-6 sm:grid-cols-2">
           {USE.map((k) => (
             <label key={k} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-[0.8125rem] font-medium">
-              <input type="checkbox" checked={fmt.use[k] ?? true} onChange={(e) => up({ use: { ...fmt.use, [k]: e.target.checked } })} />
+              <input type="checkbox" checked={fmt.use[k] ?? DEFAULT_FMT.use[k] ?? true} onChange={(e) => up({ use: { ...fmt.use, [k]: e.target.checked } })} />
               {t.use[k]}
             </label>
           ))}

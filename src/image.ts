@@ -1,7 +1,7 @@
 import type { Img } from './types'
 
 // Re-encode ke PNG/JPEG supaya docx selalu dapat tipe yang didukung, dan kecilkan ukuran.
-export async function readImage(file: File, maxPx = 1400): Promise<Img> {
+export async function readImage(file: Blob, maxPx = 1400): Promise<Img> {
   const bmp = await createImageBitmap(file)
   const k = Math.min(1, maxPx / bmp.width)
   const w = Math.round(bmp.width * k)

@@ -4,6 +4,7 @@ import {
   ArrowUp,
   BookOpen,
   BookPlus,
+  CaseUpper,
   Check,
   Download,
   Eye,
@@ -22,7 +23,9 @@ import {
   PenLine,
   Plus,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
+  Stamp,
   SunMoon,
   Target,
   Trash2,
@@ -78,6 +81,9 @@ const SECTIONS: Record<SectionKey, { icon: LucideIcon; use?: keyof Fmt['use'] }>
   pustaka: { icon: LibraryIcon, use: 'pustaka' },
   lampiran: { icon: Paperclip, use: 'lampiran' },
   format: { icon: SlidersHorizontal },
+  sah: { icon: Stamp, use: 'pengesahan' },
+  nyata: { icon: ShieldCheck, use: 'pernyataan' },
+  singkatan: { icon: CaseUpper, use: 'singkatan' },
 }
 
 export function App() {
@@ -241,7 +247,7 @@ function Shell() {
       <input type="checkbox" role="switch" className="switch" checked={fmt.use[key] ?? true} onChange={(e) => setFmt({ ...fmt, use: { ...fmt.use, [key]: e.target.checked } })} />
     </label>
   )
-  const plain = (k: Exclude<SectionKey, 'cover' | 'format'>, field: 'kataPengantar' | 'abstrak' | 'pustaka' | 'lampiran', o: { simple?: boolean; extra?: ReactNode } = {}) => (
+  const plain = (k: 'kata' | 'abstrak' | 'pustaka' | 'lampiran' | 'singkatan', field: 'kataPengantar' | 'abstrak' | 'pustaka' | 'lampiran' | 'singkatan', o: { simple?: boolean; extra?: ReactNode } = {}) => (
     <>
       {head(
         t.sections[k].title,
@@ -251,7 +257,7 @@ function Shell() {
           {o.extra}
         </div>,
       )}
-      {editor(k, doc[field], (v) => patch({ [field]: v }), { simple: o.simple, placeholder: t.sections[k].hold })}
+      {editor(k, doc[field] ?? null, (v) => patch({ [field]: v }), { simple: o.simple, placeholder: t.sections[k].hold })}
     </>
   )
 
@@ -315,8 +321,11 @@ function Shell() {
           className={`flex gap-1 overflow-x-auto border-b border-line bg-panel p-2 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 ${view === 'preview' ? 'max-lg:hidden' : ''} ${focus ? 'hidden' : ''}`}
         >
           {section('cover')}
+          {fmt.use.pengesahan && section('sah')}
+          {fmt.use.pernyataan && section('nyata')}
           {section('kata')}
           {section('abstrak')}
+          {fmt.use.singkatan && section('singkatan')}
           {divider}
           {doc.chapters.map((c, i) => item(`ch:${c.id}`, c.title || t.untitledChapter, undefined, String(i + 1), stats.chapters[i]))}
           <button type="button" className="nav-item w-auto text-ink-3 lg:w-full" onClick={addChapter}>
@@ -394,6 +403,16 @@ function Shell() {
             )}
             {active === 'kata' && plain('kata', 'kataPengantar')}
             {active === 'abstrak' && plain('abstrak', 'abstrak')}
+            {active === 'singkatan' && plain('singkatan', 'singkatan', { simple: true })}
+            {(active === 'sah' || active === 'nyata') && (
+              <>
+                {head(t.sections[active].title, t.sections[active].desc, printSwitch(SECTIONS[active].use!))}
+                <button type="button" className="btn" onClick={() => go('cover')}>
+                  <BookOpen size={16} aria-hidden />
+                  {t.sections.cover.title}
+                </button>
+              </>
+            )}
             {chapter && (
               <>
                 {head(

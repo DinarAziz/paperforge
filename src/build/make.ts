@@ -168,6 +168,40 @@ export function make(doc: Doc, fmt: Fmt): Document {
 
   // --- bagian awal
   const front: (Block | TableOfContents)[] = []
+  // lembar pengesahan dan pernyataan keaslian dirakit dari data sampul, jadi pengguna tidak perlu mengetik ulang
+  const sign = (label: string, name: string, before = 240) => [
+    cp(label, { before }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 1200, after: 0 }, children: [new TextRun({ text: name, bold: true, underline: {} })] }),
+  ]
+  const authors = lines(M.penulis)
+  const place = `${M.kota}${M.kota ? ', ' : ''}${'.'.repeat(20)} ${M.tahun}`.trim()
+  if (fmt.use.pengesahan) {
+    front.push(
+      h1('LEMBAR PENGESAHAN'),
+      cp(M.judul, { bold: true, caps: true }),
+      ...people(M.labelPenulis, M.penulis, 360),
+      cp(place, { before: 480 }),
+      cp('Disetujui oleh:', { before: 120 }),
+      ...lines(M.pembimbing).flatMap((p, i) => sign(i ? '' : M.labelPembimbing.replace(/:$/, ''), p, i ? 360 : 240)),
+    )
+  }
+  if (fmt.use.pernyataan) {
+    const body = (text: string) => blocks([{ type: 'paragraph', content: [{ type: 'text', text }] }], c)
+    const right = (text: string, o: { bold?: boolean; before?: number } = {}) =>
+      new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: o.before ?? 0, after: 0 }, children: [new TextRun({ text, bold: o.bold })] })
+    front.push(
+      h1('PERNYATAAN KEASLIAN'),
+      ...body('Saya yang bertanda tangan di bawah ini:'),
+      cp(`Nama: ${authors[0] ?? ''}`, { before: 120 }),
+      ...(M.prodi ? [cp(`Program Studi: ${M.prodi}`)] : []),
+      ...body(
+        `Dengan ini menyatakan bahwa ${M.jenis.toLowerCase() || 'karya tulis'} yang berjudul “${M.judul}” adalah hasil karya saya sendiri dan bukan plagiat. Semua sumber yang dikutip maupun dirujuk telah saya nyatakan dengan benar. Apabila di kemudian hari pernyataan ini terbukti tidak benar, saya bersedia menerima sanksi sesuai ketentuan yang berlaku.`,
+      ),
+      right(place, { before: 360 }),
+      right('Yang menyatakan,'),
+      right(authors[0] ?? '', { bold: true, before: 1200 }),
+    )
+  }
   if (fmt.use.kataPengantar) front.push(h1('KATA PENGANTAR'), ...blocks(doc.kataPengantar?.content, c))
   // abstrak berspasi tunggal di hampir semua pedoman kampus
   if (fmt.use.abstrak) front.push(h1('ABSTRAK'), ...blocks(doc.abstrak?.content, { ...c, fmt: { ...fmt, spacing: 1 } }))
@@ -198,6 +232,7 @@ export function make(doc: Doc, fmt: Fmt): Document {
   // `?? true`: format tersimpan dari versi lama belum punya dua opsi ini
   if (fmt.use.daftarTabel ?? true) front.push(...listOf('Tabel', 'DAFTAR TABEL'))
   if (fmt.use.daftarGambar ?? true) front.push(...listOf('Gambar', 'DAFTAR GAMBAR'))
+  if (fmt.use.singkatan) front.push(plainTitle('DAFTAR SINGKATAN'), ...blocks(doc.singkatan?.content, { ...c, fmt: { ...fmt, spacing: 1, indent: 0 } }))
 
   const lvl = (format: (typeof LevelFormat)[keyof typeof LevelFormat], text: string, i: number) => ({
     level: i,

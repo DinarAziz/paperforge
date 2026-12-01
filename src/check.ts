@@ -1,5 +1,6 @@
 // Pre-submit check: slips that people used to Word make, found in the document data. Some come with a one-click fix.
 import type { JSONContent } from '@tiptap/react'
+import { citeGaps } from './intext'
 import { words } from './stats'
 import type { Doc, Fmt, Rich } from './types'
 
@@ -20,7 +21,9 @@ export type Code =
   | 'spaces'
   | 'imgNoCap'
   | 'tableNoCap'
-export type Issue = { code: Code; where: Where; n: number; fix?: (d: Doc) => Partial<Doc> }
+  | 'uncited'
+  | 'missingRef'
+export type Issue = { code: Code; where: Where; n: number; arg?: string; fix?: (d: Doc) => Partial<Doc> }
 
 const KEY = { kata: 'kataPengantar', abstrak: 'abstrak', pustaka: 'pustaka', lampiran: 'lampiran' } as const
 export const ABSTRACT_MAX = 250
@@ -115,6 +118,11 @@ export function checkDoc(doc: Doc, fmt: Fmt): Issue[] {
 
     const sp = blocks.reduce((a, b) => a + countSpaces(b), 0)
     if (sp) out.push({ code: 'spaces', where: w, n: sp, fix: fixer(w, (x) => withTop(x, top(x).map(tidy))) })
+  }
+  if (use.pustaka && words(doc.pustaka)) {
+    const g = citeGaps(doc, fmt)
+    if (g.missing.length) out.push({ code: 'missingRef', where: 'pustaka', n: g.missing.length, arg: g.missing.slice(0, 5).join(', ') })
+    if (g.uncited) out.push({ code: 'uncited', where: 'pustaka', n: g.uncited })
   }
   return out
 }

@@ -28,6 +28,7 @@ export type Doc = {
   chapters: Chapter[]
   pustaka: Rich
   lampiran: Rich
+  singkatan?: Rich
 }
 
 export type Fmt = {
@@ -50,6 +51,9 @@ export type Fmt = {
     daftarGambar: boolean
     pustaka: boolean
     lampiran: boolean
+    pengesahan?: boolean
+    pernyataan?: boolean
+    singkatan?: boolean
   }
   /** mixed: top right, but bottom centre on each chapter's first page (UI, Widyatama) */
   pageNum: 'bottom' | 'top-right' | 'mixed'

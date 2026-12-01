@@ -1,7 +1,7 @@
 {
   "name": "karya-ilmiah",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -25,6 +25,7 @@
     "docx": "^9.16.0",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.76.0",
+    "mammoth": "^1.8.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

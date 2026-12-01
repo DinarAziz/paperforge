@@ -1,12 +1,10 @@
-import Image from '@tiptap/extension-image'
-import Subscript from '@tiptap/extension-subscript'
-import Superscript from '@tiptap/extension-superscript'
-import { TableKit } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
+import { EXT } from './extensions'
+import { refList } from '../intext'
 import {
   Bold,
+  BookMarked,
   Captions,
   Heading2,
   Heading3,
@@ -26,12 +24,12 @@ import {
   Trash2,
   Underline,
 } from 'lucide-react'
-import { useRef } from 'react'
+import { useId, useMemo, useRef } from 'react'
+import type { Doc } from '../types'
 import { useT } from '../i18n'
 import { readImage } from '../image'
 import { useStore } from '../store'
 import type { Rich } from '../types'
-import { Caption } from './caption'
 
 type Props = { value: Rich; onChange: (v: Rich) => void; simple?: boolean; placeholder?: string }
 
@@ -47,20 +45,13 @@ export function RichEditor({ value, onChange, simple, placeholder }: Props) {
   const file = useRef<HTMLInputElement>(null)
   const font = useStore((s) => s.fmt.font)
   const t = useT().ed
+  const citeId = useId()
+  const pustaka = useStore((s) => s.doc.pustaka)
+  const fmt = useStore((s) => s.fmt)
+  const refs = useMemo(() => (simple ? [] : refList({ pustaka } as Doc, fmt)), [simple, pustaka, fmt])
   const ed = useEditor({
     extensions: [
-      StarterKit.configure({
-        heading: { levels: [2, 3] },
-        codeBlock: false,
-        code: false,
-        horizontalRule: false,
-        link: false,
-      }),
-      Image,
-      Subscript,
-      Superscript,
-      TableKit,
-      Caption,
+      ...EXT,
       Placeholder.configure({ placeholder: placeholder ?? t.hold }),
     ],
     content: value ?? '',
@@ -109,6 +100,35 @@ export function RichEditor({ value, onChange, simple, placeholder }: Props) {
             {T(List, t.bullets, () => c().toggleBulletList().run(), ed.isActive('bulletList'))}
             {T(ListOrdered, t.numbers, () => c().toggleOrderedList().run(), ed.isActive('orderedList'))}
             {T(Quote, t.quote, () => c().toggleBlockquote().run(), ed.isActive('blockquote'), t.quoteShort)}
+            <button type="button" className="tb-btn" title={t.cite} aria-label={t.cite} popoverTarget={citeId} onMouseDown={(e) => e.preventDefault()}>
+              <BookMarked size={16} strokeWidth={2} aria-hidden />
+              {t.citeShort}
+            </button>
+            <div id={citeId} popover="auto" className="pop !fixed !inset-x-0 !top-24 !mx-auto !w-[min(30rem,92vw)]" role="dialog" aria-label={t.cite}>
+              <p className="label">{t.cite}</p>
+              {refs.length ? (
+                <ul className="grid max-h-72 gap-1 overflow-y-auto">
+                  {refs.map((r) => (
+                    <li key={r.text}>
+                      <button
+                        type="button"
+                        className="palette-item !block w-full text-left"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={(e) => {
+                          c().insertContent(r.label).run()
+                          ;(e.currentTarget.closest('[popover]') as HTMLElement | null)?.hidePopover()
+                        }}
+                      >
+                        <span className="block font-semibold">{r.label}</span>
+                        <span className="block truncate text-[0.75rem] text-ink-3">{r.text}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="hint">{t.citeEmpty}</p>
+              )}
+            </div>
             {sep}
             {T(Table, t.table, () => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}
             {T(ImagePlus, t.image, () => file.current?.click())}

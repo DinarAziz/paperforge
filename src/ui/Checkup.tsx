@@ -40,7 +40,7 @@ export function Checkup({ open, onClose, issues, onGo }: { open: boolean; onClos
               <CircleAlert size={17} className="mt-0.5 flex-none text-ink-3" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-[0.72rem] font-semibold text-ink-3">{where(i.where)}</p>
-                <p className="mt-0.5 text-[0.8125rem]">{t.check.msg[i.code](i.n)}</p>
+                <p className="mt-0.5 text-[0.8125rem]">{t.check.msg[i.code](i.n, i.arg ?? '')}</p>
               </div>
               <div className="flex flex-none gap-1.5">
                 {i.fix && (

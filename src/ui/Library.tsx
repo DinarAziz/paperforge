@@ -1,8 +1,8 @@
-import { Copy, FileUp, Plus, Save, Trash2 } from 'lucide-react'
+import { Copy, FileText, FileUp, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useT } from '../i18n'
 import { saveFile, slug } from '../office'
-import { CAMPUSES, TEMPLATES, fmtFor } from '../presets'
+import { CAMPUSES, TEMPLATES, fmtFor, newDoc } from '../presets'
 import { useStore } from '../store'
 import { useConfirm } from './Confirm'
 import { Dialog, PageDiagram, marginText } from './kit'
@@ -32,6 +32,25 @@ export function Library({ open, onClose, onNote }: { open: boolean; onClose: () 
   const backup = async () => {
     const blob = new Blob([JSON.stringify({ app: 'PaperForge', version: 1, doc, fmt }, null, 1)], { type: 'application/json' })
     await saveFile(blob, `${slug(doc.meta.judul) || t.fileFallback}.${BACKUP_EXT}`)
+  }
+  const [busy, setBusy] = useState(false)
+  const fromWord = async (f: File) => {
+    setBusy(true)
+    try {
+      const w = await (await import('../importWord')).readWord(f)
+      const d = newDoc(kind)
+      const base = fmtFor(kind, chosen.fmt)
+      await importDoc({
+        doc: { ...d, meta: { ...d.meta, judul: w.title || f.name.replace(/\.docx$/i, '') }, kataPengantar: w.kata, abstrak: w.abstrak, chapters: w.chapters, pustaka: w.pustaka, lampiran: w.lampiran },
+        fmt: { ...base, use: { ...base.use, kataPengantar: !!w.kata, abstrak: !!w.abstrak, pustaka: !!w.pustaka, lampiran: !!w.lampiran } },
+      })
+      onNote(L.wordDone(w.chapters.length))
+      onClose()
+    } catch {
+      onNote(L.wordBad)
+    } finally {
+      setBusy(false)
+    }
   }
   const restore = async (f: File) => {
     try {
@@ -91,6 +110,21 @@ export function Library({ open, onClose, onNote }: { open: boolean; onClose: () 
                 <Plus size={16} aria-hidden />
                 {L.create}
               </button>
+              <label className={`btn mt-3 ml-2 cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+                {busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden /> : <FileText size={16} aria-hidden />}
+                {busy ? L.wordBusy : L.word}
+                <input
+                  type="file"
+                  hidden
+                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    e.target.value = ''
+                    if (f) fromWord(f)
+                  }}
+                />
+              </label>
+              <p className="hint">{L.wordHint}</p>
             </div>
           </div>
         </section>

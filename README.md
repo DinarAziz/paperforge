@@ -8,6 +8,9 @@ It runs in the browser and as an app on macOS, Windows and Android, from one Rea
 
 ## What it does
 
+- Opening an existing Word file: the .docx is split into preface, abstract, chapters, bibliography and appendix, with images and tables.
+- Approval page and statement of originality made from the cover details, plus a list of abbreviations.
+- In-text citations picked from the bibliography, (Surname, Year) or [n], and a check for references never cited or citations missing from the bibliography.
 - A library of documents stored on the device, with duplicate, delete and backup to a `.paperforge` file that can be restored on another device.
 - Eight document types, each with its own chapters and sub-chapters.
 - Thirteen campus formats taken from published guides (UI, ITB, UGM, ITS, IPB, Widyatama, Gunadarma, Telkom, BINUS, UMS, UIN Sunan Kalijaga, a common 4-4-3-3 layout and a journal layout). Each format links to its source guide and is drawn as a page to scale, so formats can be compared by shape.
