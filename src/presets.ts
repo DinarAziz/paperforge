@@ -75,6 +75,13 @@ export const CAMPUSES: Campus[] = [
     fmt: { ...base, margin: m(3, 2.5, 3.5, 2.5), indent: 1.27, pageNum: 'mixed', cite: 'IEEE', sortPustaka: false },
   },
   {
+    id: 'widyatama-if',
+    name: 'Universitas Widyatama (Teknik Informatika)',
+    source: 'Panduan Penyusunan Tugas Akhir Prodi S1 Teknik Informatika Widyatama 2021',
+    url: 'https://if.widyatama.ac.id/wp-content/uploads/2025/01/Panduan-TA-Prodi-Informatika_2021_compressed.pdf',
+    fmt: { ...base, margin: m(3, 3, 4, 3), pageNum: 'mixed', cite: 'IEEE', sortPustaka: true, use: { ...base.use, abstrak: true, pengesahan: true, pernyataan: true } },
+  },
+  {
     id: 'widyatama-mn',
     name: 'Universitas Widyatama (Manajemen)',
     source: 'Pedoman Penyusunan Skripsi Manajemen S1 Widyatama',
@@ -178,6 +185,12 @@ export const TEMPLATES: Record<string, T> = {
     pembimbing: 'Dosen Pembimbing:',
     bab: ['PENDAHULUAN', 'METODE', 'HASIL DAN PEMBAHASAN', 'KESIMPULAN'],
     use: { cover: false, kataPengantar: false, abstrak: true, daftarIsi: false, daftarTabel: false, daftarGambar: false },
+  },
+  'Laporan tahunan': {
+    jenis: 'LAPORAN TAHUNAN',
+    pembimbing: 'Disahkan oleh:',
+    bab: ['PENDAHULUAN', 'PROFIL ORGANISASI', 'PROGRAM DAN KEGIATAN', 'KINERJA DAN CAPAIAN', 'LAPORAN KEUANGAN', 'KENDALA DAN EVALUASI', 'RENCANA TAHUN BERIKUTNYA', 'PENUTUP'],
+    use: { pengesahan: true, abstrak: false, pustaka: false, lampiran: true },
   },
 }
 

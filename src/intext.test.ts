@@ -21,4 +21,10 @@ describe('in-text citations', () => {
     d.chapters[0].body = { type: 'doc', content: [para('Seperti [1] dan [5].')] }
     expect(citeGaps(d, f)).toEqual({ uncited: 3, missing: ['[5]'] })
   })
+  it('numbers an alphabetical list (Widyatama), ignoring typed numbers', () => {
+    const e = newDoc('Makalah')
+    e.pustaka = { type: 'doc', content: [para('[1] Zaki, A. (2020). Z.'), para('[2] Budi, B. (2019). B.')] }
+    const r = refList(e, { ...DEFAULT_FMT, cite: 'IEEE', sortPustaka: true })
+    expect(r.map((x) => `${x.label} ${x.text}`)).toEqual(['[1] Budi, B. (2019). B.', '[2] Zaki, A. (2020). Z.'])
+  })
 })

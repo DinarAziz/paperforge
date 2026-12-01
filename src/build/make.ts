@@ -26,6 +26,7 @@ import {
   convertMillimetersToTwip,
 } from 'docx'
 import type { Doc, Fmt } from '../types'
+import { unnumber } from '../intext'
 import { type Block, type Cap, type Ctx, type Kind, blocks, imgRun, plain, runs, tw } from './blocks'
 
 const PAPER = { A4: [210, 297], F4: [215, 330], Letter: [215.9, 279.4] } as const
@@ -93,14 +94,16 @@ export function make(doc: Doc, fmt: Fmt): Document {
   const body: Block[] = []
   groups.push(body)
   if (fmt.use.pustaka) {
-    let items = (doc.pustaka?.content ?? []).filter((p) => plain(p).trim())
+    const ieee = fmt.cite === 'IEEE'
+    let items = (doc.pustaka?.content ?? []).filter((p) => plain(p).trim()).map(unnumber)
     if (fmt.sortPustaka) items = [...items].sort((a, b) => plain(a).localeCompare(plain(b), 'id'))
     body.push(
       h1('DAFTAR PUSTAKA', !mixed),
       ...items.map(
-        (p) =>
+        (p, i) =>
           new Paragraph({
-            children: runs(p.content),
+            // gaya bernomor: [1], [2], ... mengikuti urutan akhir (abjad bila diurutkan, seperti Widyatama)
+            children: [...(ieee ? [new TextRun(`[${i + 1}] `)] : []), ...runs(p.content)],
             alignment: AlignmentType.LEFT,
             spacing: { line: 240, lineRule: LineRuleType.AUTO, after: 200 },
             indent: { left: tw(1.25), hanging: tw(1.25) },

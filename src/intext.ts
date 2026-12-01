@@ -5,12 +5,21 @@ import type { Doc, Fmt } from './types'
 
 export type Ref = { text: string; label: string; names: string[]; year: string }
 
+/** A typed "[3] " at the start of a reference: numbers are added when the document is built, in the final order. */
+export const LEAD = /^\s*\[\d+\]\s*/
+export function unnumber(p: JSONContent): JSONContent {
+  const [first, ...rest] = p.content ?? []
+  if (first?.type !== 'text' || !LEAD.test(first.text ?? '')) return p
+  const text = (first.text ?? '').replace(LEAD, '')
+  return { ...p, content: text ? [{ ...first, text }, ...rest] : rest }
+}
+
 const txt = (n?: JSONContent | null): string => (n?.text ?? '') + (n?.content ?? []).map(txt).join('')
 // "Surname, A. B." in an APA author list
 const SURNAME = /([A-ZÀ-ɏ][\p{L}'-]+),\s(?:[A-ZÀ-ɏ]\.\s?)+/gu
 
 export function refList(doc: Doc, fmt: Fmt): Ref[] {
-  let items = (doc.pustaka?.content ?? []).map((p) => txt(p).trim()).filter(Boolean)
+  let items = (doc.pustaka?.content ?? []).map((p) => txt(p).replace(LEAD, '').trim()).filter(Boolean)
   if (fmt.sortPustaka) items = [...items].sort((a, b) => a.localeCompare(b, 'id'))
   return items.map((text, i) => {
     const authors = text.split(/\(\s*(\d{4}|n\.d\.)/)[0]

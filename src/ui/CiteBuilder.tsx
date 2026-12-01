@@ -18,7 +18,8 @@ export function CiteBuilder({ open, onClose, onNote }: { open: boolean; onClose:
   const [src, setSrc] = useState<Source>(emptySource())
   const style = fmt.cite ?? 'APA'
   const count = (pustaka?.content ?? []).filter((p) => p.content?.length).length
-  const pieces = style === 'IEEE' ? ieee(src, count + 1) : apa(src)
+  // numbered list sorted by name (Widyatama Informatika): surname-first entries, numbers added at build time
+  const pieces = style === 'IEEE' && !fmt.sortPustaka ? ieee(src, count + 1) : apa(src)
   const ok = src.title.trim().length > 0
 
   const set = (k: keyof Source) => (e: { target: { value: string } }) => setSrc({ ...src, [k]: e.target.value })
