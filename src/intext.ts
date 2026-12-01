@@ -17,7 +17,9 @@ export function refList(doc: Doc, fmt: Fmt): Ref[] {
     let names = [...authors.matchAll(SURNAME)].map((m) => m[1])
     if (!names.length) names = [authors.split(/[.,(]/)[0].trim()] // an organisation as author
     const year = text.match(/\((\d{4}[a-z]?|n\.d\.)/)?.[1] ?? 'n.d.'
-    const who = names.length > 2 ? `${names[0]} et al.` : names.join(' & ')
+    // Indonesian guides: "dkk." and "dan" for Indonesian sources, "et al." and "&" for foreign ones
+    const id = /\b(dan|yang|dalam|terhadap|pada|untuk|dengan|penerbit|jurnal|universitas)\b/i.test(text)
+    const who = names.length > 2 ? `${names[0]} ${id ? 'dkk.' : 'et al.'}` : names.join(id ? ' dan ' : ' & ')
     return { text, names, year, label: fmt.cite === 'IEEE' ? `[${i + 1}]` : `(${who}, ${year})` }
   })
 }
@@ -31,13 +33,13 @@ export function citeGaps(doc: Doc, fmt: Fmt) {
     return { uncited: refs.filter((_, i) => !used.has(i + 1)).length, missing: [...used].filter((n) => n > refs.length).map((n) => `[${n}]`) }
   }
   const cited: [string, string][] = []
-  for (const m of body.matchAll(/\(([^()]*?\d{4}[a-z]?)\)/g))
+  for (const m of body.matchAll(/\(([^()]*?\d{4}[a-z]?[^()]*)\)/g))
     for (const part of m[1].split(';')) {
       const name = part.match(/[A-ZÀ-ɏ][\p{L}'-]+/u)?.[0]
       const year = part.match(/\d{4}[a-z]?/)?.[0]
       if (name && year && /,\s*\d{4}/.test(part)) cited.push([name, year])
     }
-  for (const m of body.matchAll(/([A-ZÀ-ɏ][\p{L}'-]+)(?: et al\.)? \((\d{4}[a-z]?)\)/gu)) cited.push([m[1], m[2]])
+  for (const m of body.matchAll(/([A-ZÀ-ɏ][\p{L}'-]+)(?: et al\.| dkk\.?| (?:&|dan) [A-ZÀ-ɏ][\p{L}'-]+)? \((\d{4}[a-z]?)(?:[:,][^)]*)?\)/gu)) cited.push([m[1], m[2]])
   const has = (r: Ref, name: string, year: string) => r.year === year && r.names.some((x) => x === name || x.startsWith(`${name} `))
   const missing = [...new Set(cited.filter(([n, y]) => !refs.some((r) => has(r, n, y))).map(([n, y]) => `${n} (${y})`))]
   const uncited = refs.filter((r) => !cited.some(([n, y]) => has(r, n, y))).length
