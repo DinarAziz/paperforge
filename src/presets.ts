@@ -186,6 +186,23 @@ export const TEMPLATES: Record<string, T> = {
     bab: ['PENDAHULUAN', 'METODE', 'HASIL DAN PEMBAHASAN', 'KESIMPULAN'],
     use: { cover: false, kataPengantar: false, abstrak: true, daftarIsi: false, daftarTabel: false, daftarGambar: false },
   },
+  // POJK 29/POJK.04/2016 dan SEOJK 16/SEOJK.04/2021: sepuluh komponen minimum laporan tahunan emiten
+  'Laporan tahunan perusahaan': {
+    jenis: 'LAPORAN TAHUNAN',
+    pembimbing: 'Direksi dan Dewan Komisaris:',
+    bab: [
+      'IKHTISAR DATA KEUANGAN PENTING',
+      'INFORMASI SAHAM',
+      'LAPORAN DEWAN KOMISARIS',
+      'LAPORAN DIREKSI',
+      'PROFIL PERUSAHAAN',
+      'ANALISIS DAN PEMBAHASAN MANAJEMEN',
+      'TATA KELOLA PERUSAHAAN',
+      'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN',
+      'LAPORAN KEUANGAN',
+    ],
+    use: { kataPengantar: false, abstrak: false, pustaka: false, lampiran: true, pernyataan: true },
+  },
   'Laporan tahunan': {
     jenis: 'LAPORAN TAHUNAN',
     pembimbing: 'Disahkan oleh:',

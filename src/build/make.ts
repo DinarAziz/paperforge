@@ -69,11 +69,13 @@ export function make(doc: Doc, fmt: Fmt): Document {
   // dalam mode campuran tiap bab adalah seksi baru (sudah mulai di halaman baru), jadi tanpa page break tambahan
   const h1 = (t: string, brk = true) =>
     new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: brk, children: [new TextRun(t)] })
+  const annual = /LAPORAN TAHUNAN/i.test(doc.meta.jenis)
   const chapter = (i: number, title: string) =>
     new Paragraph({
       heading: HeadingLevel.HEADING_1,
       pageBreakBefore: !mixed,
-      children: [new TextRun(`BAB ${roman(i + 1)}`), new TextRun({ text: title.toUpperCase(), break: 1 })],
+      // laporan tahunan memakai judul bagian tanpa "BAB I"
+      children: annual ? [new TextRun(title.toUpperCase())] : [new TextRun(`BAB ${roman(i + 1)}`), new TextRun({ text: title.toUpperCase(), break: 1 })],
     })
   const plainTitle = (t: string) =>
     new Paragraph({
@@ -188,7 +190,29 @@ export function make(doc: Doc, fmt: Fmt): Document {
       ...lines(M.pembimbing).flatMap((p, i) => sign(i ? '' : M.labelPembimbing.replace(/:$/, ''), p, i ? 360 : 240)),
     )
   }
-  if (fmt.use.pernyataan) {
+  if (fmt.use.pernyataan && annual) {
+    // rumusan surat pernyataan tanggung jawab yang lazim dipakai emiten (komponen ke-10 SEOJK 16/2021)
+    front.push(
+      h1('SURAT PERNYATAAN TANGGUNG JAWAB'),
+      ...blocks(
+        [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: `Kami yang bertanda tangan di bawah ini menyatakan bahwa semua informasi dalam ${M.judul || `Laporan Tahunan ${M.instansi}`} tahun ${M.tahun} telah dimuat secara lengkap dan kami bertanggung jawab penuh atas kebenaran isi laporan tahunan tersebut.`,
+              },
+            ],
+          },
+        ],
+        c,
+      ),
+      cp('Demikian pernyataan ini dibuat dengan sebenarnya.', { before: 120 }),
+      cp(place, { before: 360 }),
+      ...lines(M.pembimbing).flatMap((p) => sign('', p, 240)),
+    )
+  } else if (fmt.use.pernyataan) {
     const body = (text: string) => blocks([{ type: 'paragraph', content: [{ type: 'text', text }] }], c)
     const right = (text: string, o: { bold?: boolean; before?: number } = {}) =>
       new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: o.before ?? 0, after: 0 }, children: [new TextRun({ text, bold: o.bold })] })
