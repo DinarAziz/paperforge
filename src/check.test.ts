@@ -39,3 +39,17 @@ describe('checkDoc', () => {
     expect(checkDoc(d, { ...DEFAULT_FMT, use: { ...DEFAULT_FMT.use, cover: false } }).some((i) => i.code === 'title')).toBe(false)
   })
 })
+
+describe('document types', () => {
+  it('builds a pharma annual report with sector topics and no chapter numbers', async () => {
+    const { TEMPLATES, fmtFor } = await import('./presets')
+    const d = newDoc('Laporan tahunan perusahaan|Farmasi')
+    const profil = d.chapters.find((c) => c.title === 'PROFIL PERUSAHAAN')!
+    const subs = profil.body!.content!.filter((b) => b.type === 'heading').map((b) => b.content![0].text)
+    expect(subs).toContain('Fasilitas Produksi dan Sertifikasi CPOB')
+    expect(subs[0]).toBe('Sejarah Singkat')
+    expect(fmtFor('Laporan tahunan perusahaan|Farmasi').heads).toBe('plain')
+    expect(fmtFor('Notulen rapat').heads).toBe('flow')
+    expect(Object.keys(TEMPLATES).filter((k) => k.includes('|')).length).toBeGreaterThanOrEqual(8)
+  })
+})

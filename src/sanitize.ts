@@ -31,6 +31,7 @@ export function sanitizeFmt(raw: unknown, d: Fmt = DEFAULT_FMT): Fmt {
     use: Object.fromEntries(Object.entries(d.use).map(([k, v]) => [k, bool(use[k], v)])) as Fmt['use'],
     pageNum: pick(r.pageNum, ['bottom', 'top-right', 'mixed'], d.pageNum),
     sortPustaka: bool(r.sortPustaka, d.sortPustaka),
+    heads: pick<'bab' | 'plain' | 'flow'>(r.heads, ['bab', 'plain', 'flow'], d.heads ?? 'bab'),
     cite: pick<'APA' | 'IEEE'>(r.cite, ['APA', 'IEEE'], d.cite ?? 'APA'),
   }
 }

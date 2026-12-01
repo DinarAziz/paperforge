@@ -59,4 +59,6 @@ export type Fmt = {
   pageNum: 'bottom' | 'top-right' | 'mixed'
   sortPustaka: boolean
   cite?: 'APA' | 'IEEE'
+  /** bab: BAB I + title, page break. plain: title only, page break (annual reports). flow: title only, no page break (minutes). */
+  heads?: 'bab' | 'plain' | 'flow'
 }

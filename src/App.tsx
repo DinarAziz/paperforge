@@ -417,7 +417,7 @@ function Shell() {
               <>
                 {head(
                   t.chapter(chapterIdx + 1),
-                  t.chapterDesc(roman(chapterIdx + 1)),
+                  (fmt.heads ?? 'bab') === 'bab' ? t.chapterDesc(roman(chapterIdx + 1)) : t.sectionDesc,
                   <div className="flex flex-none items-center gap-1">
                     <button type="button" className="btn btn-quiet btn-icon" title={t.moveUp} aria-label={t.moveUp} disabled={chapterIdx === 0} onClick={() => move(chapter.id, -1)}>
                       <ArrowUp size={16} aria-hidden />

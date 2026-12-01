@@ -2,7 +2,7 @@ import { Copy, FileText, FileUp, LoaderCircle, Plus, Save, Trash2 } from 'lucide
 import { useState } from 'react'
 import { useT } from '../i18n'
 import { saveFile, slug } from '../office'
-import { CAMPUSES, TEMPLATES, fmtFor, newDoc } from '../presets'
+import { AR_KEY, CAMPUSES, type Group, SECTORS, TEMPLATES, fmtFor, newDoc } from '../presets'
 import { useStore } from '../store'
 import { useConfirm } from './Confirm'
 import { Dialog, PageDiagram, marginText } from './kit'
@@ -72,13 +72,31 @@ export function Library({ open, onClose, onNote }: { open: boolean; onClose: () 
             {L.newDoc}
           </h3>
           <span className="label">{L.kind}</span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={L.kind}>
-            {Object.keys(TEMPLATES).map((k) => (
-              <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
-                {t.templates[k] ?? k}
-              </button>
-            ))}
-          </div>
+          {(['akademik', 'organisasi', 'perusahaan'] as Group[]).map((g) => (
+            <div key={g} className="mb-2.5">
+              <p className="mb-1 text-[0.72rem] font-semibold text-ink-3">{L.groups[g]}</p>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${L.kind}: ${L.groups[g]}`}>
+                {Object.entries(TEMPLATES)
+                  .filter(([k, v]) => (v.group ?? 'akademik') === g && !k.includes('|'))
+                  .map(([k]) => (
+                    <button key={k} type="button" className="chip" aria-pressed={kind.split('|')[0] === k} onClick={() => setKind(k)}>
+                      {t.templates[k] ?? k}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ))}
+          {kind.startsWith(AR_KEY) && (
+            <label className="mt-1 block">
+              <span className="label">{L.sector}</span>
+              <select className="input" value={kind.split('|')[1] ?? 'Umum'} onChange={(e) => setKind(e.target.value === 'Umum' ? AR_KEY : `${AR_KEY}|${e.target.value}`)}>
+                {Object.keys(SECTORS).map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+              <span className="hint">{L.sectorHint}</span>
+            </label>
+          )}
           <label className="mt-4 block">
             <span className="label">{L.campus}</span>
             <select className="input" value={campus} onChange={(e) => setCampus(e.target.value)}>

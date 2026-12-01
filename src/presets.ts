@@ -14,6 +14,7 @@ const base: Fmt = {
   subSize: 12,
   use: { cover: true, kataPengantar: true, abstrak: false, daftarIsi: true, daftarTabel: true, daftarGambar: true, pustaka: true, lampiran: false, pengesahan: false, pernyataan: false, singkatan: false },
   pageNum: 'bottom',
+  heads: 'bab',
   sortPustaka: true,
   cite: 'APA',
 }
@@ -140,7 +141,103 @@ export const CAMPUSES: Campus[] = [
 export const FORMATS: Record<string, Fmt> = Object.fromEntries(CAMPUSES.map((c) => [c.id, c.fmt]))
 export const DEFAULT_FMT = base
 
-type T = { jenis: string; pembimbing: string; bab: string[]; use?: Partial<Fmt['use']> }
+export type Group = 'akademik' | 'organisasi' | 'perusahaan'
+type T = {
+  jenis: string
+  pembimbing: string
+  bab: string[]
+  use?: Partial<Fmt['use']>
+  group?: Group
+  /** format settings the type needs, e.g. section titles without "BAB I" */
+  fmt?: Partial<Omit<Fmt, 'use'>>
+  /** sub-headings per chapter, overriding the shared SUBS */
+  subs?: Record<string, string[]>
+}
+
+// --- laporan tahunan perusahaan: POJK 29/POJK.04/2016 dan SEOJK 16/SEOJK.04/2021 (sepuluh komponen minimum),
+// urutan bagian mengikuti laporan tahunan emiten (Charoen Pokphand, Sampoerna, Darya-Varia, Sarana Menara 2024)
+const AR_BAB = [
+  'IKHTISAR DATA KEUANGAN PENTING',
+  'INFORMASI SAHAM',
+  'LAPORAN DEWAN KOMISARIS',
+  'LAPORAN DIREKSI',
+  'PROFIL PERUSAHAAN',
+  'ANALISIS DAN PEMBAHASAN MANAJEMEN',
+  'TATA KELOLA PERUSAHAAN',
+  'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN',
+  'LAPORAN KEUANGAN',
+]
+const AR_SUBS: Record<string, string[]> = {
+  'IKHTISAR DATA KEUANGAN PENTING': ['Ikhtisar Keuangan Tiga Tahun Terakhir', 'Rasio Keuangan', 'Peristiwa Penting'],
+  'INFORMASI SAHAM': ['Kinerja Saham per Triwulan', 'Kebijakan Dividen', 'Aksi Korporasi'],
+  'LAPORAN DEWAN KOMISARIS': ['Penilaian Kinerja Direksi', 'Pengawasan atas Implementasi Strategi', 'Pandangan atas Prospek Usaha'],
+  'LAPORAN DIREKSI': ['Strategi dan Kebijakan Strategis', 'Perbandingan Hasil dengan Target', 'Kendala yang Dihadapi', 'Prospek Usaha'],
+  'PROFIL PERUSAHAAN': ['Sejarah Singkat', 'Visi, Misi, dan Nilai', 'Bidang Usaha', 'Struktur Organisasi', 'Profil Dewan Komisaris', 'Profil Direksi', 'Sumber Daya Manusia', 'Entitas Anak dan Asosiasi', 'Lembaga dan Profesi Penunjang'],
+  'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Tinjauan Operasi per Segmen', 'Kinerja Keuangan', 'Kemampuan Membayar Utang', 'Struktur Modal', 'Investasi Barang Modal', 'Prospek Usaha'],
+  'TATA KELOLA PERUSAHAAN': ['Rapat Umum Pemegang Saham', 'Dewan Komisaris', 'Direksi', 'Komite Audit', 'Sekretaris Perusahaan', 'Unit Audit Internal', 'Sistem Pengendalian Internal', 'Manajemen Risiko', 'Perkara Hukum', 'Kode Etik', 'Sistem Pelaporan Pelanggaran'],
+  'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN': ['Lingkungan Hidup', 'Ketenagakerjaan, Kesehatan, dan Keselamatan Kerja', 'Pengembangan Sosial dan Kemasyarakatan', 'Tanggung Jawab terhadap Konsumen'],
+  'LAPORAN KEUANGAN': ['Laporan Auditor Independen', 'Laporan Posisi Keuangan', 'Laporan Laba Rugi dan Penghasilan Komprehensif Lain', 'Laporan Perubahan Ekuitas', 'Laporan Arus Kas', 'Catatan atas Laporan Keuangan'],
+}
+/** Sector topics added to the standard parts, after the parts' own sub-headings. */
+export const SECTORS: Record<string, Record<string, string[]>> = {
+  Umum: {},
+  Farmasi: {
+    'PROFIL PERUSAHAAN': ['Portofolio Produk dan Merek', 'Fasilitas Produksi dan Sertifikasi CPOB', 'Jaringan Distribusi'],
+    'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Segmen Obat Resep', 'Segmen Obat Bebas dan Produk Kesehatan', 'Riset dan Pengembangan Produk', 'Izin Edar BPOM dan Sertifikasi Halal'],
+    'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN': ['Pengelolaan Limbah Farmasi', 'Farmakovigilans dan Keamanan Produk'],
+  },
+  Perbankan: {
+    'IKHTISAR DATA KEUANGAN PENTING': ['Rasio Keuangan Bank (CAR, NPL, LDR, NIM, BOPO)'],
+    'PROFIL PERUSAHAAN': ['Jaringan Kantor dan Layanan Digital'],
+    'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Penyaluran Kredit', 'Dana Pihak Ketiga', 'Kualitas Aset Produktif', 'Tingkat Kesehatan Bank', 'Teknologi Informasi'],
+    'TATA KELOLA PERUSAHAAN': ['Fungsi Kepatuhan', 'Penerapan Program APU, PPT, dan PPPSPM', 'Batas Maksimum Pemberian Kredit', 'Rencana Strategis Bank'],
+  },
+  Asuransi: {
+    'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Pendapatan Premi', 'Klaim dan Manfaat', 'Hasil Investasi', 'Tingkat Solvabilitas (RBC)'],
+    'TATA KELOLA PERUSAHAAN': ['Fungsi Kepatuhan', 'Penanganan Pengaduan Pemegang Polis'],
+  },
+  Manufaktur: {
+    'PROFIL PERUSAHAAN': ['Lokasi Pabrik dan Kapasitas Produksi', 'Produk dan Merek'],
+    'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Volume Produksi dan Penjualan', 'Rantai Pasok dan Bahan Baku', 'Pengendalian Mutu', 'Ekspor dan Pasar Domestik'],
+    'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN': ['Efisiensi Energi dan Emisi', 'Pengelolaan Limbah Industri'],
+  },
+  'Pertambangan dan Energi': {
+    'PROFIL PERUSAHAAN': ['Wilayah Izin Usaha Pertambangan', 'Cadangan dan Sumber Daya'],
+    'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Kinerja Produksi', 'Penjualan dan Harga Komoditas', 'Biaya Produksi per Unit', 'Eksplorasi'],
+    'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN': ['Reklamasi dan Pascatambang', 'Pengelolaan Air dan Emisi', 'Keselamatan Pertambangan', 'Pengembangan dan Pemberdayaan Masyarakat'],
+  },
+  'Teknologi dan Telekomunikasi': {
+    'PROFIL PERUSAHAAN': ['Produk dan Layanan Digital', 'Infrastruktur Jaringan'],
+    'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Jumlah Pelanggan dan Pengguna Aktif', 'Pendapatan per Layanan', 'Inovasi dan Pengembangan Produk'],
+    'TATA KELOLA PERUSAHAAN': ['Keamanan Siber', 'Pelindungan Data Pribadi'],
+  },
+  'Properti dan Konstruksi': {
+    'PROFIL PERUSAHAAN': ['Cadangan Lahan', 'Portofolio Proyek'],
+    'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Prapenjualan (Marketing Sales)', 'Pendapatan Berulang', 'Kontrak Baru dan Nilai Kontrak'],
+    'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN': ['Bangunan Hijau', 'Keselamatan Konstruksi'],
+  },
+  'Ritel dan Barang Konsumsi': {
+    'PROFIL PERUSAHAAN': ['Merek dan Kategori Produk', 'Jaringan Gerai dan Distribusi'],
+    'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Pertumbuhan Penjualan Gerai Sama', 'Kanal Penjualan Daring', 'Pemasaran dan Promosi'],
+    'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN': ['Kemasan dan Daur Ulang', 'Keamanan Pangan dan Produk'],
+  },
+  BUMN: {
+    'LAPORAN DIREKSI': ['Pencapaian Indikator Kinerja Utama'],
+    'ANALISIS DAN PEMBAHASAN MANAJEMEN': ['Kontribusi kepada Negara', 'Pelaksanaan Penugasan Pemerintah'],
+    'TATA KELOLA PERUSAHAAN': ['Penilaian Penerapan GCG', 'Pengendalian Gratifikasi', 'Laporan Harta Kekayaan Penyelenggara Negara'],
+    'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN': ['Program Tanggung Jawab Sosial dan Lingkungan BUMN'],
+  },
+}
+export const AR_KEY = 'Laporan tahunan perusahaan'
+const annual = (sector: Record<string, string[]>): T => ({
+  jenis: 'LAPORAN TAHUNAN',
+  pembimbing: 'Direksi dan Dewan Komisaris:',
+  bab: AR_BAB,
+  group: 'perusahaan',
+  use: { cover: true, kataPengantar: false, abstrak: false, pustaka: false, lampiran: true, pernyataan: true, daftarTabel: false, daftarGambar: false },
+  fmt: { heads: 'plain', spacing: 1.15, indent: 0, after: 8, align: 'justify', font: 'Arial', size: 11, pageNum: 'bottom' },
+  subs: Object.fromEntries(AR_BAB.map((b) => [b, [...AR_SUBS[b], ...(sector[b] ?? [])]])),
+})
 
 export const TEMPLATES: Record<string, T> = {
   Makalah: { jenis: 'MAKALAH', pembimbing: 'Dosen Pengampu:', bab: ['PENDAHULUAN', 'PEMBAHASAN', 'PENUTUP'] },
@@ -186,29 +283,67 @@ export const TEMPLATES: Record<string, T> = {
     bab: ['PENDAHULUAN', 'METODE', 'HASIL DAN PEMBAHASAN', 'KESIMPULAN'],
     use: { cover: false, kataPengantar: false, abstrak: true, daftarIsi: false, daftarTabel: false, daftarGambar: false },
   },
-  // POJK 29/POJK.04/2016 dan SEOJK 16/SEOJK.04/2021: sepuluh komponen minimum laporan tahunan emiten
-  'Laporan tahunan perusahaan': {
-    jenis: 'LAPORAN TAHUNAN',
-    pembimbing: 'Direksi dan Dewan Komisaris:',
-    bab: [
-      'IKHTISAR DATA KEUANGAN PENTING',
-      'INFORMASI SAHAM',
-      'LAPORAN DEWAN KOMISARIS',
-      'LAPORAN DIREKSI',
-      'PROFIL PERUSAHAAN',
-      'ANALISIS DAN PEMBAHASAN MANAJEMEN',
-      'TATA KELOLA PERUSAHAAN',
-      'TANGGUNG JAWAB SOSIAL DAN LINGKUNGAN',
-      'LAPORAN KEUANGAN',
-    ],
-    use: { kataPengantar: false, abstrak: false, pustaka: false, lampiran: true, pernyataan: true },
-  },
   'Laporan tahunan': {
     jenis: 'LAPORAN TAHUNAN',
     pembimbing: 'Disahkan oleh:',
     bab: ['PENDAHULUAN', 'PROFIL ORGANISASI', 'PROGRAM DAN KEGIATAN', 'KINERJA DAN CAPAIAN', 'LAPORAN KEUANGAN', 'KENDALA DAN EVALUASI', 'RENCANA TAHUN BERIKUTNYA', 'PENUTUP'],
     use: { pengesahan: true, abstrak: false, pustaka: false, lampiran: true },
+    group: 'organisasi',
+    fmt: { heads: 'plain' },
   },
+  'Proposal kegiatan': {
+    jenis: 'PROPOSAL KEGIATAN',
+    pembimbing: 'Mengetahui:',
+    bab: ['PENDAHULUAN', 'DESKRIPSI KEGIATAN', 'KEPANITIAAN', 'ANGGARAN DANA', 'PENUTUP'],
+    group: 'organisasi',
+    use: { kataPengantar: false, pengesahan: true, pustaka: false, lampiran: true, daftarTabel: false, daftarGambar: false },
+    subs: {
+      PENDAHULUAN: ['Latar Belakang', 'Dasar Kegiatan', 'Tujuan Kegiatan'],
+      'DESKRIPSI KEGIATAN': ['Nama dan Tema Kegiatan', 'Sasaran dan Peserta', 'Waktu dan Tempat', 'Susunan Acara', 'Indikator Keberhasilan'],
+      KEPANITIAAN: ['Susunan Panitia'],
+      'ANGGARAN DANA': ['Rencana Pemasukan', 'Rencana Pengeluaran'],
+      PENUTUP: ['Penutup'],
+    },
+  },
+  LPJ: {
+    jenis: 'LAPORAN PERTANGGUNGJAWABAN',
+    pembimbing: 'Mengetahui:',
+    bab: ['PENDAHULUAN', 'PELAKSANAAN KEGIATAN', 'HASIL DAN EVALUASI', 'LAPORAN KEUANGAN', 'PENUTUP'],
+    group: 'organisasi',
+    use: { kataPengantar: true, pengesahan: true, pustaka: false, lampiran: true, daftarTabel: false, daftarGambar: false },
+    subs: {
+      PENDAHULUAN: ['Latar Belakang', 'Tujuan Kegiatan'],
+      'PELAKSANAAN KEGIATAN': ['Nama dan Tema Kegiatan', 'Waktu dan Tempat', 'Peserta', 'Susunan Acara', 'Susunan Panitia'],
+      'HASIL DAN EVALUASI': ['Ketercapaian Tujuan', 'Kendala', 'Evaluasi dan Rekomendasi'],
+      'LAPORAN KEUANGAN': ['Pemasukan', 'Pengeluaran', 'Saldo Akhir'],
+      PENUTUP: ['Kesimpulan', 'Saran'],
+    },
+  },
+  'Notulen rapat': {
+    jenis: 'NOTULEN RAPAT',
+    pembimbing: 'Mengetahui:',
+    bab: ['INFORMASI RAPAT', 'AGENDA', 'PEMBAHASAN', 'KEPUTUSAN DAN TINDAK LANJUT'],
+    group: 'organisasi',
+    use: { cover: false, kataPengantar: false, abstrak: false, daftarIsi: false, daftarTabel: false, daftarGambar: false, pustaka: false, lampiran: false },
+    fmt: { heads: 'flow', pageNum: 'bottom', spacing: 1.15, indent: 0, after: 6, chapterSize: 12, align: 'left' },
+    subs: { 'INFORMASI RAPAT': ['Hari dan Tanggal', 'Waktu', 'Tempat', 'Pimpinan Rapat', 'Notulis', 'Peserta'] },
+  },
+  'Proposal bisnis': {
+    jenis: 'PROPOSAL BISNIS',
+    pembimbing: 'Mengetahui:',
+    bab: ['RINGKASAN EKSEKUTIF', 'DESKRIPSI USAHA', 'ANALISIS PASAR', 'STRATEGI PEMASARAN', 'RENCANA OPERASIONAL', 'MANAJEMEN DAN ORGANISASI', 'RENCANA KEUANGAN', 'ANALISIS RISIKO'],
+    group: 'perusahaan',
+    use: { kataPengantar: false, pustaka: false, lampiran: true },
+    fmt: { heads: 'plain' },
+    subs: {
+      'DESKRIPSI USAHA': ['Produk atau Layanan', 'Visi dan Misi', 'Keunggulan'],
+      'ANALISIS PASAR': ['Target Pasar', 'Ukuran Pasar', 'Pesaing', 'Analisis SWOT'],
+      'STRATEGI PEMASARAN': ['Harga', 'Promosi', 'Saluran Penjualan'],
+      'RENCANA KEUANGAN': ['Kebutuhan Modal', 'Proyeksi Pendapatan dan Biaya', 'Titik Impas'],
+    },
+  },
+  [AR_KEY]: annual(SECTORS.Umum),
+  ...Object.fromEntries(Object.entries(SECTORS).slice(1).map(([k, v]) => [`${AR_KEY}|${k}`, annual(v)])),
 }
 
 const SUBS: Record<string, string[]> = {
@@ -228,6 +363,8 @@ const h2 = (text: string): JSONContent => ({ type: 'heading', attrs: { level: 2 
 
 export function newDoc(name: string): Doc {
   const t = TEMPLATES[name] ?? TEMPLATES.Makalah
+  const subs = (title: string) => t.subs?.[title] ?? SUBS[title]
+  const numbered = (t.fmt?.heads ?? 'bab') === 'bab'
   return {
     meta: {
       jenis: t.jenis,
@@ -248,8 +385,8 @@ export function newDoc(name: string): Doc {
     chapters: t.bab.map((title, i) => ({
       id: crypto.randomUUID(),
       title,
-      body: SUBS[title]
-        ? { type: 'doc', content: SUBS[title].flatMap((s, j) => [h2(`${i + 1}.${j + 1} ${s}`), { type: 'paragraph' }]) }
+      body: subs(title)?.length
+        ? { type: 'doc', content: subs(title)!.flatMap((s, j) => [h2(numbered ? `${i + 1}.${j + 1} ${s}` : s), { type: 'paragraph' }]) }
         : null,
     })),
     pustaka: null,
@@ -260,5 +397,5 @@ export function newDoc(name: string): Doc {
 
 /** Format for a new document: the campus format, with the sections this kind of document needs. */
 export function fmtFor(template: string, campus: Fmt = base): Fmt {
-  return { ...campus, use: { ...campus.use, ...TEMPLATES[template]?.use } }
+  return { ...campus, ...TEMPLATES[template]?.fmt, use: { ...campus.use, ...TEMPLATES[template]?.use } }
 }

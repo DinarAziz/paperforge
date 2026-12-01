@@ -69,13 +69,14 @@ export function make(doc: Doc, fmt: Fmt): Document {
   // dalam mode campuran tiap bab adalah seksi baru (sudah mulai di halaman baru), jadi tanpa page break tambahan
   const h1 = (t: string, brk = true) =>
     new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: brk, children: [new TextRun(t)] })
+  const heads = fmt.heads ?? 'bab'
   const annual = /LAPORAN TAHUNAN/i.test(doc.meta.jenis)
   const chapter = (i: number, title: string) =>
     new Paragraph({
       heading: HeadingLevel.HEADING_1,
-      pageBreakBefore: !mixed,
-      // laporan tahunan memakai judul bagian tanpa "BAB I"
-      children: annual ? [new TextRun(title.toUpperCase())] : [new TextRun(`BAB ${roman(i + 1)}`), new TextRun({ text: title.toUpperCase(), break: 1 })],
+      pageBreakBefore: !mixed && heads !== 'flow',
+      // laporan tahunan, proposal bisnis, notulen: judul bagian tanpa "BAB I"
+      children: heads !== 'bab' ? [new TextRun(title.toUpperCase())] : [new TextRun(`BAB ${roman(i + 1)}`), new TextRun({ text: title.toUpperCase(), break: 1 })],
     })
   const plainTitle = (t: string) =>
     new Paragraph({
