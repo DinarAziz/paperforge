@@ -819,3 +819,10 @@ kbd {
   font-weight: 700;
   line-height: 1;
 }
+.dot-warn {
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: oklch(0.75 0.15 70);
+}

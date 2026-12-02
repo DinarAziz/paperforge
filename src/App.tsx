@@ -1,6 +1,8 @@
 import {
   AlignLeft,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   BookOpen,
   BookPlus,
@@ -104,6 +106,24 @@ function Shell() {
   const [started, setStarted] = useState(startDone)
   const stats = useMemo(() => docStats(doc), [doc])
   const issues = useMemo(() => checkDoc(doc, fmt), [doc, fmt])
+  const issueAt = useMemo(() => {
+    const m: Record<string, number> = {}
+    for (const i of issues) m[i.where] = (m[i.where] ?? 0) + 1
+    return m
+  }, [issues])
+  // writing order, as the sidebar shows it: drives Previous/Next and the readiness meter
+  const order = [
+    'cover',
+    ...(fmt.use.pengesahan ? ['sah'] : []),
+    ...(fmt.use.pernyataan ? ['nyata'] : []),
+    ...(fmt.use.kataPengantar ? ['kata'] : []),
+    ...(fmt.use.abstrak ? ['abstrak'] : []),
+    ...(fmt.use.singkatan ? ['singkatan'] : []),
+    ...doc.chapters.map((c) => `ch:${c.id}`),
+    ...(fmt.use.pustaka ? ['pustaka'] : []),
+    ...(fmt.use.lampiran ? ['lampiran'] : []),
+  ]
+  const ready = Math.round((order.filter((s) => !issueAt[s]).length / order.length) * 100)
   const goal = library.find((e) => e.id === id)?.goal ?? 0
   const close = () => setDlg('')
 
@@ -169,7 +189,15 @@ function Shell() {
   const go = (sid: string) => {
     setActive(sid)
     setView('edit')
+    document.querySelector('main')?.scrollTo({ top: 0 })
   }
+  const labelOf = (sid: string) => {
+    const i = doc.chapters.findIndex((c) => `ch:${c.id}` === sid)
+    return i >= 0 ? `${i + 1}. ${doc.chapters[i].title}` : t.sections[sid as SectionKey].title
+  }
+  const pos = order.indexOf(active)
+  const prev = pos > 0 ? order[pos - 1] : undefined
+  const next = pos >= 0 ? order[pos + 1] : undefined
 
   const cmds: Cmd[] = [
     ...(['cover', 'kata', 'abstrak'] as const).map((k) => ({ id: k, label: t.sections[k].title, group: 'go' as const, icon: SECTIONS[k].icon, run: () => go(k) })),
@@ -213,17 +241,19 @@ function Shell() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const item = (sid: string, label: string, icon?: LucideIcon, num?: string, words?: number) => {
+  const item = (sid: string, label: string, icon?: LucideIcon, num?: string, words?: number, off?: boolean) => {
     const Icon = icon
     return (
-      <button key={sid} type="button" className="nav-item w-auto lg:w-full" aria-current={active === sid ? 'true' : undefined} onClick={() => go(sid)}>
+      <button key={sid} type="button" className={`nav-item w-auto lg:w-full ${off ? 'opacity-50' : ''}`} title={off ? t.notPrinted : undefined} aria-current={active === sid ? 'true' : undefined} onClick={() => go(sid)}>
         {num ? <span className="num-chip">{num}</span> : Icon && <Icon size={16} aria-hidden />}
         <span className={`label-text ${num ? 'lowercase first-letter:uppercase' : ''}`}>{label}</span>
-        {words !== undefined && words > 0 && <span className="num ml-auto pl-2 text-[0.7rem] font-medium text-ink-3 max-lg:hidden">{words.toLocaleString(lang)}</span>}
+        {issueAt[sid] ? <span className="dot-warn ml-auto" title={t.check.at(issueAt[sid])} aria-label={t.check.at(issueAt[sid])} /> : null}
+        {words !== undefined && words > 0 && <span className={`num pl-2 text-[0.7rem] font-medium text-ink-3 max-lg:hidden ${issueAt[sid] ? '' : 'ml-auto'}`}>{words.toLocaleString(lang)}</span>}
       </button>
     )
   }
-  const section = (k: SectionKey) => item(k, t.sections[k].title, SECTIONS[k].icon)
+  // parts switched off still open (to switch them back on) but look faded
+  const section = (k: SectionKey) => item(k, t.sections[k].title, SECTIONS[k].icon, undefined, undefined, !!SECTIONS[k].use && fmt.use[SECTIONS[k].use!] === false)
   const divider = <div className="my-2 h-px bg-line max-lg:mx-1 max-lg:my-0 max-lg:h-5 max-lg:w-px max-lg:flex-none max-lg:self-center" aria-hidden />
 
   const editor = (key: string, value: Rich, onChange: (v: Rich) => void, o: { simple?: boolean; placeholder?: string } = {}) => (
@@ -347,6 +377,15 @@ function Shell() {
                 </button>
               </div>
               <p className="text-[0.72rem] text-ink-3">{t.stats.read(stats.minutes)}</p>
+              <button type="button" className="mt-2.5 block w-full text-left" onClick={() => setDlg('check')} title={t.check.title}>
+                <span className="flex items-baseline justify-between text-[0.72rem] font-semibold text-ink-2">
+                  {t.check.ready}
+                  <span className="num">{ready}%</span>
+                </span>
+                <span className="meter mt-1 block" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ready} aria-label={t.check.ready}>
+                  <span style={{ width: `${ready}%` }} />
+                </span>
+              </button>
               {goal > 0 && (
                 <div className="mt-2.5">
                   <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t.stats.goal}>
@@ -466,6 +505,31 @@ function Shell() {
                 {head(t.sections.format.title, t.sections.format.desc)}
                 <FormatPanel />
               </>
+            )}
+            {pos >= 0 && !focus && (
+              <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+                {prev ? (
+                  <button type="button" className="btn btn-quiet min-w-0" onClick={() => go(prev)}>
+                    <ArrowLeft size={16} className="flex-none" aria-hidden />
+                    <span className="truncate">{labelOf(prev)}</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+                {next ? (
+                  <button type="button" className="btn min-w-0" onClick={() => go(next)}>
+                    <span className="truncate">
+                      {t.next}: {labelOf(next)}
+                    </span>
+                    <ArrowRight size={16} className="flex-none" aria-hidden />
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-primary" onClick={() => setDlg('check')}>
+                    <ListChecks size={16} aria-hidden />
+                    {t.check.title}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </main>
