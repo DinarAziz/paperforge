@@ -125,6 +125,19 @@ export const CAMPUSES: Campus[] = [
     fmt: { ...base, spacing: 2 },
   },
   {
+    id: 'ojk',
+    name: 'Perusahaan: laporan tahunan (OJK)',
+    source: 'SEOJK 16/SEOJK.04/2021: A4, dicetak dan PDF',
+    url: 'https://www.ojk.go.id/id/regulasi/Documents/Pages/Bentuk-dan-Isi-Laporan-Tahunan--Emiten-Atau-Perusahaan-Publik-/SEOJK%20-%2016%20-%202021.pdf',
+    fmt: { ...base, margin: m(2.5, 2.5, 2.5, 2.5), font: 'Arial', size: 11, spacing: 1.15, indent: 0, after: 8, heads: 'plain', use: { ...base.use, kataPengantar: false, pustaka: false, lampiran: true, pernyataan: true } },
+  },
+  {
+    id: 'organisasi',
+    name: 'Organisasi: proposal, LPJ, laporan',
+    source: 'Pola umum surat dan laporan organisasi mahasiswa',
+    fmt: { ...base, margin: m(3, 3, 4, 3), heads: 'plain', use: { ...base.use, pustaka: false, pengesahan: true, lampiran: true } },
+  },
+  {
     id: 'jurnal',
     name: 'Artikel jurnal (umum)',
     source: 'Format jurnal umum: margin 2,5 cm, spasi tunggal',
