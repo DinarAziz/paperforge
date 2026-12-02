@@ -21,6 +21,7 @@ const base: Fmt = {
 
 const m = (top: number, bottom: number, left: number, right: number) => ({ top, bottom, left, right })
 
+export type Group = 'akademik' | 'organisasi' | 'perusahaan'
 export type Campus = {
   id: string
   name: string
@@ -28,7 +29,10 @@ export type Campus = {
   source: string
   url?: string
   fmt: Fmt
+  /** which list it appears in; campus when absent */
+  group?: Group
 }
+export const campusesOf = (g: Group) => CAMPUSES.filter((c) => (c.group ?? 'akademik') === g)
 
 // Numbers taken from each guide's own text (checked 2026-12-01). Faculties often differ; the UI says so.
 export const CAMPUSES: Campus[] = [
@@ -126,14 +130,16 @@ export const CAMPUSES: Campus[] = [
   },
   {
     id: 'ojk',
-    name: 'Perusahaan: laporan tahunan (OJK)',
+    name: 'Laporan tahunan (OJK)',
+    group: 'perusahaan',
     source: 'SEOJK 16/SEOJK.04/2021: A4, dicetak dan PDF',
     url: 'https://www.ojk.go.id/id/regulasi/Documents/Pages/Bentuk-dan-Isi-Laporan-Tahunan--Emiten-Atau-Perusahaan-Publik-/SEOJK%20-%2016%20-%202021.pdf',
     fmt: { ...base, margin: m(2.5, 2.5, 2.5, 2.5), font: 'Arial', size: 11, spacing: 1.15, indent: 0, after: 8, heads: 'plain', use: { ...base.use, kataPengantar: false, pustaka: false, lampiran: true, pernyataan: true } },
   },
   {
     id: 'organisasi',
-    name: 'Organisasi: proposal, LPJ, laporan',
+    name: 'Proposal, LPJ, dan laporan organisasi',
+    group: 'organisasi',
     source: 'Pola umum surat dan laporan organisasi mahasiswa',
     fmt: { ...base, margin: m(3, 3, 4, 3), heads: 'plain', use: { ...base.use, pustaka: false, pengesahan: true, lampiran: true } },
   },
@@ -154,7 +160,6 @@ export const CAMPUSES: Campus[] = [
 export const FORMATS: Record<string, Fmt> = Object.fromEntries(CAMPUSES.map((c) => [c.id, c.fmt]))
 export const DEFAULT_FMT = base
 
-export type Group = 'akademik' | 'organisasi' | 'perusahaan'
 type T = {
   jenis: string
   pembimbing: string
@@ -337,7 +342,7 @@ export const TEMPLATES: Record<string, T> = {
     pembimbing: 'Mengetahui:',
     bab: ['INFORMASI RAPAT', 'AGENDA', 'PEMBAHASAN', 'KEPUTUSAN DAN TINDAK LANJUT'],
     group: 'organisasi',
-    use: { cover: false, kataPengantar: false, abstrak: false, daftarIsi: false, daftarTabel: false, daftarGambar: false, pustaka: false, lampiran: false },
+    use: { cover: false, kataPengantar: false, abstrak: false, daftarIsi: false, daftarTabel: false, daftarGambar: false, pustaka: false, lampiran: false, pengesahan: false, pernyataan: false },
     fmt: { heads: 'flow', pageNum: 'bottom', spacing: 1.15, indent: 0, after: 6, chapterSize: 12, align: 'left' },
     subs: { 'INFORMASI RAPAT': ['Hari dan Tanggal', 'Waktu', 'Tempat', 'Pimpinan Rapat', 'Notulis', 'Peserta'] },
   },
@@ -346,7 +351,7 @@ export const TEMPLATES: Record<string, T> = {
     pembimbing: 'Mengetahui:',
     bab: ['RINGKASAN EKSEKUTIF', 'DESKRIPSI USAHA', 'ANALISIS PASAR', 'STRATEGI PEMASARAN', 'RENCANA OPERASIONAL', 'MANAJEMEN DAN ORGANISASI', 'RENCANA KEUANGAN', 'ANALISIS RISIKO'],
     group: 'perusahaan',
-    use: { kataPengantar: false, pustaka: false, lampiran: true },
+    use: { kataPengantar: false, pustaka: false, lampiran: true, pernyataan: false },
     fmt: { heads: 'plain' },
     subs: {
       'DESKRIPSI USAHA': ['Produk atau Layanan', 'Visi dan Misi', 'Keunggulan'],

@@ -2,7 +2,7 @@ import { Copy, FileText, FileUp, LoaderCircle, Plus, Save, Trash2 } from 'lucide
 import { useState } from 'react'
 import { useT } from '../i18n'
 import { saveFile, slug } from '../office'
-import { AR_KEY, CAMPUSES, type Group, SECTORS, TEMPLATES, fmtFor, newDoc } from '../presets'
+import { AR_KEY, type Group, SECTORS, TEMPLATES, campusesOf, fmtFor, newDoc } from '../presets'
 import { useStore } from '../store'
 import { useConfirm } from './Confirm'
 import { Dialog, PageDiagram, marginText } from './kit'
@@ -24,9 +24,12 @@ export function Library({ open, onClose, onNote }: { open: boolean; onClose: () 
   const L = t.lib
   const { id, library, lang, doc, fmt, create, open: openDoc, duplicate, remove, importDoc } = useStore()
   const [kind, setKind] = useState('Makalah')
-  const [campus, setCampus] = useState(CAMPUSES[0].id)
+  const [campus, setCampus] = useState('umum')
+  const group = TEMPLATES[kind]?.group ?? 'akademik'
+  const formats = campusesOf(group)
   const [confirmNode, ask] = useConfirm()
-  const chosen = CAMPUSES.find((c) => c.id === campus)!
+  // switching to a company or organisation type shows that list; the first entry is picked until the user chooses
+  const chosen = formats.find((c) => c.id === campus) ?? formats[0]
   const rows = [...library].sort((a, b) => b.updated - a.updated)
 
   const backup = async () => {
@@ -98,9 +101,9 @@ export function Library({ open, onClose, onNote }: { open: boolean; onClose: () 
             </label>
           )}
           <label className="mt-4 block">
-            <span className="label">{L.campus}</span>
-            <select className="input" value={campus} onChange={(e) => setCampus(e.target.value)}>
-              {CAMPUSES.map((c) => (
+            <span className="label">{L.formatOf[group]}</span>
+            <select className="input" value={chosen.id} onChange={(e) => setCampus(e.target.value)}>
+              {formats.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>

@@ -2,7 +2,7 @@ import { Check, Download, ExternalLink, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useT } from '../i18n'
 import { saveFile } from '../office'
-import { CAMPUSES, DEFAULT_FMT } from '../presets'
+import { CAMPUSES, DEFAULT_FMT, type Group as Kind, campusesOf } from '../presets'
 import { sanitizeFmt } from '../sanitize'
 import { useStore } from '../store'
 import type { Fmt } from '../types'
@@ -27,6 +27,8 @@ export function FormatPanel() {
   )
 
   const [bad, setBad] = useState(false)
+  // open on the list that holds the format in use
+  const [tab, setTab] = useState<Kind>(() => CAMPUSES.find((c) => same(fmt, c.fmt))?.group ?? 'akademik')
   const [confirmNode, ask] = useConfirm()
   const C = all.camp
   const exportJson = () => saveFile(new Blob([JSON.stringify(fmt, null, 2)], { type: 'application/json' }), t.fileName)
@@ -43,8 +45,11 @@ export function FormatPanel() {
     <div className="grid gap-6">
       <Group title={C.title}>
         <p className="-mt-1 mb-4 text-[0.8125rem] text-ink-2">{C.hint}</p>
+        <div className="mb-4">
+          <Seg value={tab} options={(['akademik', 'organisasi', 'perusahaan'] as Kind[]).map((g) => [g, all.lib.groups[g]])} onChange={setTab} />
+        </div>
         <ul className="grid gap-3 sm:grid-cols-2">
-          {CAMPUSES.map((c) => {
+          {campusesOf(tab).map((c) => {
             const on = same(fmt, c.fmt)
             return (
               <li key={c.id} className="card flex gap-3.5 p-3" aria-current={on ? 'true' : undefined}>
