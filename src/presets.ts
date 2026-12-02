@@ -377,6 +377,40 @@ const SUBS: Record<string, string[]> = {
   'KESIMPULAN DAN SARAN': ['Kesimpulan', 'Saran'],
 }
 
+// tabel siap isi untuk sub-bab yang hampir selalu berupa angka (laporan tahunan, LPJ, proposal)
+const Y = new Date().getFullYear() - 1
+const YEARS = [String(Y - 2), String(Y - 1), String(Y)]
+const TABLES: Record<string, { cap: string; head: string[]; rows: string[] }> = {
+  'Ikhtisar Keuangan Tiga Tahun Terakhir': { cap: 'Ikhtisar keuangan (dalam jutaan rupiah)', head: ['Uraian', ...YEARS], rows: ['Pendapatan', 'Laba kotor', 'Laba usaha', 'Laba bersih', 'Jumlah aset', 'Jumlah liabilitas', 'Jumlah ekuitas'] },
+  'Rasio Keuangan': { cap: 'Rasio keuangan (%)', head: ['Rasio', ...YEARS], rows: ['Laba bersih terhadap pendapatan', 'Laba bersih terhadap aset (ROA)', 'Laba bersih terhadap ekuitas (ROE)', 'Liabilitas terhadap ekuitas', 'Rasio lancar'] },
+  'Rasio Keuangan Bank (CAR, NPL, LDR, NIM, BOPO)': { cap: 'Rasio keuangan bank (%)', head: ['Rasio', ...YEARS], rows: ['CAR', 'NPL bruto', 'LDR', 'NIM', 'BOPO'] },
+  'Kinerja Saham per Triwulan': { cap: `Kinerja saham ${Y}`, head: ['Triwulan', 'Tertinggi (Rp)', 'Terendah (Rp)', 'Penutupan (Rp)', 'Volume (lembar)'], rows: ['I', 'II', 'III', 'IV'] },
+  'Rencana Pemasukan': { cap: 'Rencana pemasukan', head: ['No', 'Sumber dana', 'Jumlah (Rp)'], rows: ['1', '2', '3', 'Total'] },
+  'Rencana Pengeluaran': { cap: 'Rencana pengeluaran', head: ['No', 'Keperluan', 'Jumlah', 'Harga satuan (Rp)', 'Total (Rp)'], rows: ['1', '2', '3', 'Total'] },
+  Pemasukan: { cap: 'Realisasi pemasukan', head: ['No', 'Sumber dana', 'Jumlah (Rp)'], rows: ['1', '2', '3', 'Total'] },
+  Pengeluaran: { cap: 'Realisasi pengeluaran', head: ['No', 'Keperluan', 'Jumlah', 'Harga satuan (Rp)', 'Total (Rp)'], rows: ['1', '2', '3', 'Total'] },
+  'Susunan Acara': { cap: 'Susunan acara', head: ['Waktu', 'Kegiatan', 'Penanggung jawab'], rows: ['', '', ''] },
+  'Susunan Panitia': { cap: 'Susunan panitia', head: ['Jabatan', 'Nama'], rows: ['Ketua', 'Sekretaris', 'Bendahara', 'Koordinator acara'] },
+  Peserta: { cap: 'Daftar peserta', head: ['No', 'Nama', 'Jabatan/Unit'], rows: ['1', '2', '3'] },
+  'Proyeksi Pendapatan dan Biaya': { cap: 'Proyeksi pendapatan dan biaya (Rp)', head: ['Uraian', 'Tahun 1', 'Tahun 2', 'Tahun 3'], rows: ['Pendapatan', 'Biaya operasional', 'Laba bersih'] },
+}
+const cell = (type: string, text: string): JSONContent => ({ type, content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : undefined }] })
+const tableFor = (sub: string): JSONContent[] => {
+  const t = TABLES[sub]
+  if (!t) return [{ type: 'paragraph' }]
+  return [
+    { type: 'caption', attrs: { kind: 'Tabel' }, content: [{ type: 'text', text: t.cap }] },
+    {
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: t.head.map((h) => cell('tableHeader', h)) },
+        ...t.rows.map((r) => ({ type: 'tableRow', content: [cell('tableCell', r), ...t.head.slice(1).map(() => cell('tableCell', ''))] })),
+      ],
+    },
+    { type: 'paragraph' },
+  ]
+}
+
 const h2 = (text: string): JSONContent => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] })
 
 export function newDoc(name: string): Doc {
@@ -404,7 +438,7 @@ export function newDoc(name: string): Doc {
       id: crypto.randomUUID(),
       title,
       body: subs(title)?.length
-        ? { type: 'doc', content: subs(title)!.flatMap((s, j) => [h2(numbered ? `${i + 1}.${j + 1} ${s}` : s), { type: 'paragraph' }]) }
+        ? { type: 'doc', content: subs(title)!.flatMap((s, j) => [h2(numbered ? `${i + 1}.${j + 1} ${s}` : s), ...tableFor(s)]) }
         : null,
     })),
     pustaka: null,

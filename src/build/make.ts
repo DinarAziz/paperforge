@@ -27,7 +27,7 @@ import {
 } from 'docx'
 import type { Doc, Fmt } from '../types'
 import { unnumber } from '../intext'
-import { type Block, type Cap, type Ctx, type Kind, blocks, imgRun, plain, runs, tw } from './blocks'
+import { type Block, type Cap, type Ctx, type Kind, blocks, imgRun, notes, plain, runs, tw } from './blocks'
 
 const PAPER = { A4: [210, 297], F4: [215, 330], Letter: [215.9, 279.4] } as const
 
@@ -45,6 +45,7 @@ export function make(doc: Doc, fmt: Fmt): Document {
   const m = fmt.margin
   const contentTw = convertMillimetersToTwip(pw) - tw(m.left) - tw(m.right)
   const c: Ctx = { fmt, contentTw, inst: { n: 0 }, cap: null }
+  notes.list = []
   const font = fmt.font
 
   const page = (format?: (typeof NumberFormat)[keyof typeof NumberFormat]) => ({
@@ -285,6 +286,7 @@ export function make(doc: Doc, fmt: Fmt): Document {
   ]
 
   return new Document({
+    footnotes: Object.fromEntries(notes.list.map((n, i) => [i + 1, n])),
     creator: lines(M.penulis)[0] ?? '',
     title: M.judul,
     features: { updateFields: true },

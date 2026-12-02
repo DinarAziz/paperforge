@@ -4,6 +4,7 @@ import Superscript from '@tiptap/extension-superscript'
 import { TableKit } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
 import { Caption } from './caption'
+import { Footnote } from './footnote'
 
 // Shared by the editor and the Word import, so imported content fits the editor's schema exactly.
 export const EXT = [
@@ -13,4 +14,5 @@ export const EXT = [
   Superscript,
   TableKit,
   Caption,
+  Footnote,
 ]

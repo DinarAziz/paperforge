@@ -97,6 +97,7 @@ export const useStore = create<S>()(
         remove: async (id) => {
           const rest = get().library.filter((e) => e.id !== id)
           await idbDel(key(id))
+          await idbDel(`pf-snap:${id}`)
           if (id !== get().id) {
             set({ library: rest })
             return

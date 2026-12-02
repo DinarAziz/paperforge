@@ -1,4 +1,4 @@
-import { Copy, FileText, FileUp, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
+import { Copy, FileText, History as HistoryIcon, FileUp, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useT } from '../i18n'
 import { saveFile, slug } from '../office'
@@ -7,7 +7,7 @@ import { useStore } from '../store'
 import { useConfirm } from './Confirm'
 import { Dialog, PageDiagram, marginText } from './kit'
 
-const ago = (t: number, lang: string) => {
+export const ago = (t: number, lang: string) => {
   const s = (t - Date.now()) / 1000
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' })
   for (const [unit, n] of [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60]] as const) {
@@ -19,7 +19,7 @@ const ago = (t: number, lang: string) => {
 /** A .paperforge file is plain JSON: one document and its format. */
 export const BACKUP_EXT = 'paperforge'
 
-export function Library({ open, onClose, onNote }: { open: boolean; onClose: () => void; onNote: (m: string) => void }) {
+export function Library({ open, onClose, onNote, onHistory }: { open: boolean; onClose: () => void; onNote: (m: string) => void; onHistory: () => void }) {
   const t = useT()
   const L = t.lib
   const { id, library, lang, doc, fmt, create, open: openDoc, duplicate, remove, importDoc } = useStore()
@@ -192,6 +192,10 @@ export function Library({ open, onClose, onNote }: { open: boolean; onClose: () 
             })}
           </ul>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+            <button type="button" className="btn" onClick={onHistory}>
+              <HistoryIcon size={16} aria-hidden />
+              {t.history.open}
+            </button>
             <button type="button" className="btn" onClick={backup}>
               <Save size={16} aria-hidden />
               {L.backup}

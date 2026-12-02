@@ -14,7 +14,9 @@ import {
   FilePlus2,
   Files,
   Info,
+  History as HistoryIcon,
   Languages,
+  Lightbulb,
   ListChecks,
   Library as LibraryIcon,
   LoaderCircle,
@@ -37,14 +39,17 @@ import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 're
 import { checkDoc } from './check'
 import { type Dict, useT } from './i18n'
 import { canConvert, inApp, saveFile, slug, toPdf } from './office'
-import { docStats } from './stats'
+import { ABSTRAK, KATA_PENGANTAR, fillGuides, guidesLeft } from './guide'
+import { docStats, words } from './stats'
 import { useHydrated, useStore } from './store'
 import { flipTheme } from './theme'
 import type { Doc, Fmt, Rich } from './types'
 import { About } from './ui/About'
 import { Checkup } from './ui/Checkup'
+import { History } from './ui/History'
+import { Tour, tourDone } from './ui/Tour'
+import { snapshot } from './history'
 import { CiteBuilder } from './ui/CiteBuilder'
-import { useConfirm } from './ui/Confirm'
 import { FormatPanel } from './ui/FormatPanel'
 import { Logo, NumField, Seg } from './ui/kit'
 import { Library } from './ui/Library'
@@ -95,14 +100,14 @@ export function App() {
 }
 
 function Shell() {
-  const { id, doc, fmt, rev, lang, library, focus, patch, setFmt, setLang, setGoal, setFocus } = useStore()
+  const { id, doc, fmt, rev, lang, library, focus, patch, replace, setFmt, setLang, setGoal, setFocus } = useStore()
   const t = useT()
   const [active, setActive] = useState('cover')
   const [view, setView] = useState<'edit' | 'preview'>('edit')
   const [note, setNote] = useState('')
+  const [noteAct, setNoteAct] = useState<{ label: string; run: () => void } | null>(null)
   const [pdfBusy, setPdfBusy] = useState(false)
-  const [dlg, setDlg] = useState<'' | 'library' | 'cite' | 'palette' | 'about' | 'check'>('')
-  const [confirmNode, confirmAsk] = useConfirm()
+  const [dlg, setDlg] = useState<'' | 'library' | 'cite' | 'palette' | 'about' | 'check' | 'history' | 'tour'>('')
   const [started, setStarted] = useState(startDone)
   const stats = useMemo(() => docStats(doc), [doc])
   const issues = useMemo(() => checkDoc(doc, fmt), [doc, fmt])
@@ -126,6 +131,10 @@ function Shell() {
   const ready = Math.round((order.filter((s) => !issueAt[s]).length / order.length) * 100)
   const goal = library.find((e) => e.id === id)?.goal ?? 0
   const close = () => setDlg('')
+  // first visit: the tour opens once the layout is on screen
+  useEffect(() => {
+    if (!tourDone()) setTimeout(() => setDlg((d) => d || 'tour'), 600)
+  }, [])
 
   const finishStart = () => {
     setStarted(true)
@@ -139,6 +148,11 @@ function Shell() {
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
+  // version history: a copy once writing pauses, at most every ten minutes (history.ts decides)
+  useEffect(() => {
+    const h = setTimeout(() => snapshot(id, doc), 5000)
+    return () => clearTimeout(h)
+  }, [id, doc])
   useEffect(() => {
     const title = doc.meta.judul.trim()
     document.title = title ? `${title} · PaperForge` : `PaperForge · ${t.tagline}`
@@ -168,9 +182,10 @@ function Shell() {
 
   const fileName = (ext: string) => `${slug(doc.meta.judul) || t.fileFallback}.${ext}`
   const later = () => (issues.length ? ` ${t.check.after(issues.length)}` : '')
-  const flash = (m: string) => {
+  const flash = (m: string, act: { label: string; run: () => void } | null = null) => {
     setNote(m)
-    setTimeout(() => setNote((n) => (n === m ? '' : n)), 8000)
+    setNoteAct(act)
+    setTimeout(() => setNote((n) => (n === m ? '' : n)), act ? 12000 : 8000)
   }
   const downloadDocx = async () => {
     if (await saveFile(await buildDocx(doc, fmt), fileName('docx'))) flash((inApp() ? `${t.docxSaved} ${t.docxNote}` : t.docxNote) + later())
@@ -207,6 +222,8 @@ function Shell() {
     { id: 'new', label: t.pal.newDoc, group: 'run', icon: FilePlus2, run: () => setDlg('library') },
     { id: 'add-ch', label: t.addChapter, group: 'run', icon: Plus, run: addChapter },
     { id: 'check', label: t.check.title, group: 'run', icon: ListChecks, run: () => setDlg('check') },
+    { id: 'tour', label: t.tour.open, group: 'run', icon: Info, run: () => setDlg('tour') },
+    { id: 'history', label: t.history.open, group: 'run', icon: HistoryIcon, run: () => setDlg('history') },
     { id: 'cite', label: t.pal.cite, group: 'run', icon: BookPlus, run: () => setDlg('cite') },
     { id: 'docx', label: t.pal.docx, group: 'run', icon: Download, keys: `${mod}S`, run: downloadDocx },
     { id: 'pdf', label: t.pal.pdf, group: 'run', icon: FileDown, run: downloadPdf },
@@ -271,6 +288,18 @@ function Shell() {
       {right}
     </div>
   )
+  // help for a blank page: hints under sub-headings, or a sample text
+  const helpBar = (show: boolean, ask: string, label: string, fill: () => void) =>
+    show ? (
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-dashed border-line-strong px-4 py-3 text-[0.8125rem] text-ink-2">
+        <Lightbulb size={16} className="flex-none text-accent" aria-hidden />
+        <span className="min-w-0 flex-1">{ask}</span>
+        <button type="button" className="btn" onClick={fill}>
+          {label}
+        </button>
+      </div>
+    ) : null
+  const italicDoc = (text: string, italic = true): Rich => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text, marks: italic ? [{ type: 'italic' }] : undefined }] }] })
   const printSwitch = (key: keyof Fmt['use']) => (
     <label className="flex flex-none cursor-pointer items-center gap-2 pt-2 text-[0.8125rem] font-semibold text-ink-2">
       {t.print}
@@ -287,6 +316,8 @@ function Shell() {
           {o.extra}
         </div>,
       )}
+      {k === 'kata' && helpBar(words(doc.kataPengantar) < 30, t.guide.askPlain, t.guide.sample, () => replace({ kataPengantar: italicDoc(KATA_PENGANTAR, false) }))}
+      {k === 'abstrak' && helpBar(words(doc.abstrak) < 30 && !guidesLeft(doc.abstrak), t.guide.askPlain, t.guide.abstract, () => replace({ abstrak: italicDoc(ABSTRAK) }))}
       {editor(k, doc[field] ?? null, (v) => patch({ [field]: v }), { simple: o.simple, placeholder: t.sections[k].hold })}
     </>
   )
@@ -301,7 +332,7 @@ function Shell() {
           <span className="display text-[1.3125rem] leading-none max-sm:hidden">PaperForge</span>
         </button>
         <span className="mx-1 hidden h-4 w-px bg-line-strong md:block" aria-hidden />
-        <button type="button" className="btn btn-quiet hidden min-w-0 max-w-[24rem] flex-1 justify-start md:inline-flex" onClick={() => setDlg('library')} title={t.lib.title}>
+        <button type="button" data-tour="docs" className="btn btn-quiet hidden min-w-0 max-w-[24rem] flex-1 justify-start md:inline-flex" onClick={() => setDlg('library')} title={t.lib.title}>
           <Files size={16} className="flex-none" aria-hidden />
           <span className="truncate font-medium">{doc.meta.judul.trim() || t.untitled}</span>
         </button>
@@ -311,7 +342,7 @@ function Shell() {
         </span>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
-          <button type="button" className="btn btn-quiet btn-icon md:hidden" onClick={() => setDlg('library')} aria-label={t.lib.title} title={t.lib.title}>
+          <button type="button" data-tour="docs" className="btn btn-quiet btn-icon md:hidden" onClick={() => setDlg('library')} aria-label={t.lib.title} title={t.lib.title}>
             <Files size={18} aria-hidden />
           </button>
           <button type="button" className="btn btn-quiet max-sm:hidden" onClick={() => setDlg('palette')} aria-label={t.pal.open} title={t.pal.open}>
@@ -324,7 +355,7 @@ function Shell() {
           <button type="button" className="btn btn-quiet btn-icon max-lg:hidden" onClick={() => setFocus(!focus)} aria-pressed={focus} aria-label={focus ? t.exitFocus : t.focus} title={`${focus ? t.exitFocus : t.focus} (${mod}.)`}>
             {focus ? <Minimize2 size={17} aria-hidden /> : <Maximize2 size={17} aria-hidden />}
           </button>
-          <button type="button" className="btn btn-quiet max-sm:btn-icon relative" onClick={() => setDlg('check')} aria-label={`${t.check.title} (${issues.length})`} title={t.check.title}>
+          <button type="button" data-tour="check" className="btn btn-quiet max-sm:btn-icon relative" onClick={() => setDlg('check')} aria-label={`${t.check.title} (${issues.length})`} title={t.check.title}>
             <ListChecks size={16} aria-hidden />
             <span className="max-md:sr-only">{t.check.open}</span>
             {issues.length > 0 && <span className="badge num">{issues.length}</span>}
@@ -334,7 +365,7 @@ function Shell() {
             {pdfBusy ? <LoaderCircle size={16} className="animate-spin" aria-hidden /> : <FileDown size={16} aria-hidden />}
             <span className="max-md:sr-only">{pdfBusy ? t.makingPdf : t.downloadPdf}</span>
           </button>
-          <button type="button" className="btn btn-primary max-md:btn-icon" onClick={downloadDocx} aria-label={t.downloadDocx} title={`${t.downloadDocx} (${mod}S)`}>
+          <button type="button" data-tour="download" className="btn btn-primary max-md:btn-icon" onClick={downloadDocx} aria-label={t.downloadDocx} title={`${t.downloadDocx} (${mod}S)`}>
             <Download size={16} aria-hidden />
             <span className="max-md:sr-only">{t.downloadDocx}</span>
           </button>
@@ -347,6 +378,7 @@ function Shell() {
         }`}
       >
         <nav
+          data-tour="nav"
           aria-label={t.sectionsNav}
           className={`flex gap-1 overflow-x-auto border-b border-line bg-panel p-2 lg:flex-col lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 ${view === 'preview' ? 'max-lg:hidden' : ''} ${focus ? 'hidden' : ''}`}
         >
@@ -469,10 +501,12 @@ function Shell() {
                       className="btn btn-danger btn-icon"
                       title={t.deleteChapter}
                       aria-label={t.deleteChapter}
-                      onClick={async () => {
-                        if (!(await confirmAsk({ title: t.deleteTitle, body: t.deleteConfirm(chapter.title), ok: t.deleteOk, danger: true }))) return
-                        patch({ chapters: doc.chapters.filter((c) => c.id !== chapter.id) })
+                      onClick={() => {
+                        // no confirm: the toast offers Undo, which is faster and just as safe
+                        const before = doc.chapters
+                        patch({ chapters: before.filter((c) => c.id !== chapter.id) })
                         setActive('cover')
+                        flash(t.chapterDeleted(chapter.title), { label: t.undo, run: () => patch({ chapters: before }) })
                       }}
                     >
                       <Trash2 size={16} aria-hidden />
@@ -486,6 +520,9 @@ function Shell() {
                   </span>
                   <input className="input !text-base !font-semibold" value={chapter.title} onChange={(e) => setChapter(chapter.id, { title: e.target.value })} />
                 </label>
+                {helpBar(!guidesLeft(chapter.body) && guidesLeft(fillGuides(chapter.body, chapter.title)) > 0, t.guide.ask, t.guide.show, () =>
+                  replace({ chapters: doc.chapters.map((c) => (c.id === chapter.id ? { ...c, body: fillGuides(c.body, c.title) } : c)) }),
+                )}
                 {editor(chapter.id, chapter.body, (v) => setChapter(chapter.id, { body: v }), { placeholder: t.chapterHold })}
               </>
             )}
@@ -534,19 +571,20 @@ function Shell() {
           </div>
         </main>
 
-        <aside id="preview" aria-label={t.pv.title} className={`min-h-0 overflow-y-auto bg-desk xl:border-l xl:border-line-strong ${view === 'edit' ? 'max-xl:hidden' : ''} ${focus ? 'hidden' : ''}`}>
+        <aside data-tour="preview" id="preview" aria-label={t.pv.title} className={`min-h-0 overflow-y-auto bg-desk xl:border-l xl:border-line-strong ${view === 'edit' ? 'max-xl:hidden' : ''} ${focus ? 'hidden' : ''}`}>
           <Suspense fallback={null}>
             <Preview />
           </Suspense>
         </aside>
       </div>
 
-      <Library open={dlg === 'library'} onClose={close} onNote={flash} />
+      <Library open={dlg === 'library'} onClose={close} onNote={flash} onHistory={() => setDlg('history')} />
       <CiteBuilder open={dlg === 'cite'} onClose={close} onNote={flash} />
       <Palette open={dlg === 'palette'} onClose={close} cmds={cmds} />
+      <Tour open={dlg === 'tour'} onClose={close} />
+      <History open={dlg === 'history'} onClose={close} onNote={flash} />
       <Checkup open={dlg === 'check'} onClose={close} issues={issues} onGo={go} />
       <About open={dlg === 'about'} onClose={close} />
-      {confirmNode}
       {note && (
         <div
           role="status"
@@ -554,6 +592,18 @@ function Shell() {
         >
           <Info size={16} className="mt-0.5 flex-none" aria-hidden />
           <span className="min-w-0 flex-1">{note}</span>
+          {noteAct && (
+            <button
+              type="button"
+              className="-my-1 flex-none rounded-md px-2 py-1 font-semibold underline underline-offset-2 hover:bg-paper/15"
+              onClick={() => {
+                noteAct.run()
+                setNote('')
+              }}
+            >
+              {noteAct.label}
+            </button>
+          )}
           <button type="button" aria-label={t.closeNote} className="-m-1 grid size-6 flex-none place-items-center rounded hover:bg-paper/15" onClick={() => setNote('')}>
             <X size={14} aria-hidden />
           </button>

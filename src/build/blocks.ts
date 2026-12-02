@@ -13,6 +13,7 @@ import {
   UnderlineType,
   WidthType,
   convertMillimetersToTwip,
+  FootnoteReferenceRun,
 } from 'docx'
 import type { JSONContent as N } from '@tiptap/react'
 import type { Fmt } from '../types'
@@ -42,9 +43,16 @@ export function imgRun(src: string, w: number, h: number, maxPx: number) {
   })
 }
 
-export function runs(nodes: N[] = [], bold?: boolean): TextRun[] {
+/** Footnotes collected while one document is built; make() resets it and hands it to the Document. */
+export const notes: { list: { children: Paragraph[] }[] } = { list: [] }
+
+export function runs(nodes: N[] = [], bold?: boolean): (TextRun | FootnoteReferenceRun)[] {
   return nodes.flatMap((n) => {
     if (n.type === 'hardBreak') return [new TextRun({ break: 1 })]
+    if (n.type === 'footnote') {
+      notes.list.push({ children: [new Paragraph({ children: [new TextRun({ text: String(n.attrs?.text ?? ''), size: 20 })] })] })
+      return [new FootnoteReferenceRun(notes.list.length)]
+    }
     if (n.type !== 'text') return []
     const m = new Set((n.marks ?? []).map((x) => x.type))
     return [

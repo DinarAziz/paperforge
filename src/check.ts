@@ -1,5 +1,6 @@
 // Pre-submit check: slips that people used to Word make, found in the document data. Some come with a one-click fix.
 import type { JSONContent } from '@tiptap/react'
+import { guidesLeft } from './guide'
 import { citeGaps } from './intext'
 import { words } from './stats'
 import type { Doc, Fmt, Rich } from './types'
@@ -23,6 +24,7 @@ export type Code =
   | 'tableNoCap'
   | 'uncited'
   | 'missingRef'
+  | 'guide'
 export type Issue = { code: Code; where: Where; n: number; arg?: string; fix?: (d: Doc) => Partial<Doc> }
 
 const KEY = { kata: 'kataPengantar', abstrak: 'abstrak', pustaka: 'pustaka', lampiran: 'lampiran' } as const
@@ -98,6 +100,8 @@ export function checkDoc(doc: Doc, fmt: Fmt): Issue[] {
     }
     if (w === 'abstrak' && n > ABSTRACT_MAX) out.push({ code: 'longAbstract', where: w, n })
     const blocks = top(r)
+    const g = guidesLeft(r)
+    if (g) out.push({ code: 'guide', where: w, n: g })
 
     if (ch) {
       const dup = dupCount(r, ch.title)

@@ -826,3 +826,23 @@ kbd {
   border-radius: 999px;
   background: oklch(0.75 0.15 70);
 }
+.tiptap {
+  counter-reset: fn;
+}
+.tiptap sup[data-footnote]::after {
+  counter-increment: fn;
+  content: counter(fn);
+  color: var(--color-accent);
+  font-weight: 700;
+  cursor: help;
+}
+.tour-spot {
+  box-shadow: 0 0 0 9999px oklch(0.15 0.02 85 / 0.55);
+  outline: 2px solid var(--color-accent);
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot {
+    transition: none;
+  }
+}

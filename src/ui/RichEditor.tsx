@@ -5,6 +5,9 @@ import { refList } from '../intext'
 import {
   Bold,
   BookMarked,
+  ChartColumn,
+  ChartLine,
+  Footprints,
   Captions,
   Heading2,
   Heading3,
@@ -46,6 +49,25 @@ export function RichEditor({ value, onChange, simple, placeholder }: Props) {
   const font = useStore((s) => s.fmt.font)
   const t = useT().ed
   const citeId = useId()
+  const noteId = useId()
+  // chart from the table under the cursor, placed right after the table with a figure caption
+  const chart = async (kind: 'bar' | 'line') => {
+    if (!ed) return
+    const { $from } = ed.state.selection
+    for (let d = $from.depth; d > 0; d--) {
+      const node = $from.node(d)
+      if (node.type.name !== 'table') continue
+      const { readTable, drawChart } = await import('../chart')
+      const data = readTable(node.toJSON())
+      if (!data.series.length) return
+      const src = drawChart(data, kind)
+      ed.chain().focus().insertContentAt($from.after(d), [
+        { type: 'image', attrs: { src, width: 1200, height: 700 } },
+        { type: 'caption', attrs: { kind: 'Gambar' }, content: [{ type: 'text', text: t.chartCaption }] },
+      ]).run()
+      return
+    }
+  }
   const pustaka = useStore((s) => s.doc.pustaka)
   const fmt = useStore((s) => s.fmt)
   const refs = useMemo(() => (simple ? [] : refList({ pustaka } as Doc, fmt)), [simple, pustaka, fmt])
@@ -129,6 +151,33 @@ export function RichEditor({ value, onChange, simple, placeholder }: Props) {
                 <p className="hint">{t.citeEmpty}</p>
               )}
             </div>
+            <button type="button" className="tb-btn" title={t.note} aria-label={t.note} popoverTarget={noteId} onMouseDown={(e) => e.preventDefault()}>
+              <Footprints size={16} strokeWidth={2} aria-hidden />
+              {t.noteShort}
+            </button>
+            <form
+              id={noteId}
+              popover="auto"
+              className="pop !fixed !inset-x-0 !top-24 !mx-auto !w-[min(28rem,92vw)]"
+              aria-label={t.note}
+              onSubmit={(e) => {
+                e.preventDefault()
+                const f = e.currentTarget
+                const text = (f.elements.namedItem('fn') as HTMLInputElement).value.trim()
+                if (text) c().insertContent({ type: 'footnote', attrs: { text } }).run()
+                f.reset()
+                f.hidePopover()
+              }}
+            >
+              <label className="label" htmlFor={`${noteId}-in`}>
+                {t.note}
+              </label>
+              <textarea id={`${noteId}-in`} name="fn" className="input" rows={3} placeholder={t.noteHold} />
+              <p className="hint">{t.noteHint}</p>
+              <button type="submit" className="btn btn-primary mt-2">
+                {t.noteAdd}
+              </button>
+            </form>
             {sep}
             {T(Table, t.table, () => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}
             {T(ImagePlus, t.image, () => file.current?.click())}
@@ -143,6 +192,9 @@ export function RichEditor({ value, onChange, simple, placeholder }: Props) {
                 {T(Minus, t.delRow, () => c().deleteRow().run(), undefined, t.row)}
                 {T(Minus, t.delCol, () => c().deleteColumn().run(), undefined, t.col)}
                 {T(Trash2, t.delTable, () => c().deleteTable().run(), undefined, t.tableWord)}
+                {sep}
+                {T(ChartColumn, t.chartBar, () => chart('bar'), undefined, t.chartShort)}
+                {T(ChartLine, t.chartLine, () => chart('line'))}
               </>
             )}
             <input
